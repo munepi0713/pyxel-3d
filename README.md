@@ -10,3 +10,23 @@ Qiita記事 [【AI と一緒に作る 3D！】（Part 1）Pyxelでワイヤー�
 
 [遊んでみる](https://kitao.github.io/pyxel/wasm/launcher/?run=munepi0713.pyxel-3d.wireframe)
 
+
+
+## Pyxel Cube 版
+
+[`pyxel_cube/`](pyxel_cube) は、同じものを Pyxel 3.0 で追加された 3D ライブラリ [Pyxel Cube](https://github.com/kitao/pyxel/blob/main/docs/user-guide-cube.md) で書き直したバージョンです。Pyxel 3.0 以降が必要です。
+
+```sh
+pip install -U pyxel
+pyxel run pyxel_cube/wireframe.py
+```
+
+表示方法は、元のコードと同じく `wireframe.py` の `self.sphere = ...` のコメントアウトを切り替えて選びます。
+
+| 元のコード | Pyxel Cube 版 | 置き換え方 |
+| --- | --- | --- |
+| `threed.py` | `geometry.py` | 座標変換・クリッピング・投影は `Node` / `Camera` / `Mat4` に任せ、形状データだけを持つ |
+| `wireframe_renderer.py` | `wireframe_node.py` | 線分の `Primitive` を描画 |
+| `hidden_line_renderer.py` | `hidden_line_node.py` | 面のソートを Zバッファに、明るさ計算を `Shading` に置き換え |
+| `gouraud_renderer.py`<br>`z_gouraud_renderer.py` | `gouraud_node.py` | 頂点の明るさを UV にして、階調を並べたテクスチャを引く |
+| `phong_renderer.py` | `phong_node.py` | 頂点の法線を UV にして、計算済みのライトマップを引く |
