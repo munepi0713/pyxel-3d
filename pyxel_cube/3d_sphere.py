@@ -32,11 +32,12 @@ FRONT_POSITION = Vec3(0, 0, 0)
 BACK_POSITION = Vec3(2.1, 1.1, -3)
 
 # 手前の球のまわりを回る衛星。直径は手前の球の3分の1で、6秒で1周する。
-# 軌道は、手前の球の前では下、後ろでは上を通るように傾けている
+# 軌道は斜めに傾けていて、手前の球の前では下、後ろでは上を通る。
+# 迫力を出すため、手前に来たときに画面から少しはみ出す大きさにしている
 SATELLITE_RADIUS = SPHERE_RADIUS / 3
-ORBIT_RADIUS = 1.65
+ORBIT_RADIUS = 1.75
 ORBIT_SPEED = 2
-ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_x(30)
+ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
 # - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
