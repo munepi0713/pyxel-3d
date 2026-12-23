@@ -1,4 +1,3 @@
-import math
 import time
 
 import pyxel
@@ -29,11 +28,10 @@ LIGHT_SPEED = 3
 # 手前の球の輪郭と重なる方向にずらして、半分ほどが隠れるようにしている
 SPHERE_RADIUS = 1.2
 FRONT_POSITION = Vec3(0, 0, 0)
-BACK_POSITION = Vec3(2.1, 1.1, -3)
+BACK_POSITION = Vec3(2, 1.05, -4.5)
 
 # 手前の球のまわりを回る衛星。直径は手前の球の3分の1で、6秒で1周する。
-# 軌道は斜めに傾けていて、手前の球の前では下、後ろでは上を通る。
-# 迫力を出すため、手前に来たときに画面から少しはみ出す大きさにしている
+# 軌道は斜めに傾けていて、手前の球の前では下、後ろでは上を通る
 SATELLITE_RADIUS = SPHERE_RADIUS / 3
 ORBIT_RADIUS = 1.75
 ORBIT_SPEED = 2
@@ -54,8 +52,11 @@ MODES = [
     (pyxel.KEY_5, "5: Phong shading", True),
 ]
 
-# 移植元の投影倍率（距離 1 にある長さ 1 の物体が 300 ピクセルになる）
-PROJECTION_SCALE = 300
+# カメラの視野角（度）と、原点からの距離。
+# 移植元は約 81 度・距離 3 だが、画面の端に来た衛星がゆがんで見えるので、
+# 視野角を狭め、手前の球が同じ大きさに見える距離までカメラを下げている
+CAMERA_FOV = 57
+CAMERA_DISTANCE = 4.5
 
 
 class App:
@@ -121,13 +122,13 @@ class App:
         self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
-        # 移植元で z=-3 に置いていたカメラは z=+3 に置く
+        # 移植元で z のマイナス側に置いていたカメラは、プラス側に置く
         self.scene = Node()
         self.scene.camera = Camera()
-        self.scene.camera.transform = Mat4.look_at(Vec3(0, 0, 3), Vec3.ZERO)
-        self.scene.camera.fov = math.degrees(
-            2 * math.atan(SCREEN_SIZE / 2 / PROJECTION_SCALE)
+        self.scene.camera.transform = Mat4.look_at(
+            Vec3(0, 0, CAMERA_DISTANCE), Vec3.ZERO
         )
+        self.scene.camera.fov = CAMERA_FOV
         self.scene.camera.clear_color = 0
         for sphere in self.spheres:
             self.scene.add_child(sphere)
