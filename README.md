@@ -18,13 +18,22 @@ Qiita記事 [【AI と一緒に作る 3D！】（Part 1）Pyxelでワイヤー�
 
 ```sh
 pip install -U pyxel
-pyxel run pyxel_cube/wireframe.py
+pyxel run pyxel_cube/3d_sphere.py
 ```
 
-表示方法は、元のコードと同じく `wireframe.py` の `self.sphere = ...` のコメントアウトを切り替えて選びます。
+表示方法は、実行中に数字キーで切り替えられます。
+
+| キー | 表示方法 |
+| --- | --- |
+| 1 | ワイヤーフレーム |
+| 2 | 陰線消去（陰線は暗く表示） |
+| 3 | フラットシェーディング |
+| 4 | Gouraud シェーディング |
+| 5 | Phong シェーディング（起動時） |
 
 | 元のコード | Pyxel Cube 版 | 置き換え方 |
 | --- | --- | --- |
+| `wireframe.py` | `3d_sphere.py` | 描画クラスをコードで差し替える代わりに、数字キーで切り替える |
 | `threed.py` | `geometry.py` | 座標変換・クリッピング・投影は `Node` / `Camera` / `Mat4` に任せ、形状データだけを持つ |
 | `wireframe_renderer.py` | `wireframe_node.py` | 線分の `Primitive` を描画 |
 | `hidden_line_renderer.py` | `hidden_line_node.py` | 面のソートを Zバッファに、明るさ計算を `Shading` に置き換え |

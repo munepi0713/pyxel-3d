@@ -5,11 +5,11 @@ import pyxel
 from pyxel.cube import Camera, Mat4, Node, Vec3
 
 from geometry import Geometry, generate_icosphere_mesh
+from gouraud_node import GouraudNode
+from hidden_line_node import HiddenLineNode
 from phong_node import PhongNode
+from wireframe_node import WireframeNode
 # from geometry import generate_sphere_mesh_with_faces
-# from wireframe_node import WireframeNode
-# from hidden_line_node import HiddenLineNode
-# from gouraud_node import GouraudNode
 
 FPS = 30
 
@@ -19,35 +19,61 @@ SCREEN_SIZE = 512
 PROJECTION_SCALE = 300
 
 
-class Wireframe:
+class App:
     def __init__(self):
-        pyxel.init(SCREEN_SIZE, SCREEN_SIZE, title="Wireframe (Pyxel Cube)", fps=FPS)
+        pyxel.init(SCREEN_SIZE, SCREEN_SIZE, title="3D Sphere (Pyxel Cube)", fps=FPS)
         pyxel.load("my_resource.pyxres")
 
         # geometry = Geometry(*generate_sphere_mesh_with_faces(lat_steps=8, lon_steps=16))
         geometry = Geometry(*generate_icosphere_mesh(subdivisions=2, radius=1.0))
 
-        # self.sphere = WireframeNode(geometry, color=7)
-        # self.sphere = HiddenLineNode(
-        #     geometry,
-        #     bg_color=0,
-        #     light_dir=(1, -1, 1),
-        #     shade_levels=5,
-        #     base_color=7,
-        #     shade=True,
-        #     # wired=True,
-        # )
-        # self.sphere = GouraudNode(geometry, light_dir=(1, -1, 1))
-        self.sphere = PhongNode(
-            geometry,
-            light_dir=(1, 1, 3),
-            ambient=0.25,
-            diffuse=0.75,
-            specular=0.6,
-            shininess=4,
-            shade_levels=32,
-            dithering=True,
-        )
+        # 描画方法の一覧: (切り替えキー, 表示名, 描画ノード)
+        self.modes = [
+            (pyxel.KEY_1, "1: Wireframe", WireframeNode(geometry, color=7)),
+            (
+                pyxel.KEY_2,
+                "2: Hidden line",
+                HiddenLineNode(geometry, bg_color=0, wired=True),
+            ),
+            (
+                pyxel.KEY_3,
+                "3: Flat shading",
+                HiddenLineNode(
+                    geometry,
+                    bg_color=0,
+                    light_dir=(1, -1, 1),
+                    shade_levels=5,
+                    base_color=7,
+                    shade=True,
+                ),
+            ),
+            (
+                pyxel.KEY_4,
+                "4: Gouraud shading",
+                GouraudNode(geometry, light_dir=(1, -1, 1)),
+            ),
+            (
+                pyxel.KEY_5,
+                "5: Phong shading",
+                PhongNode(
+                    geometry,
+                    light_dir=(1, 1, 3),
+                    ambient=0.25,
+                    diffuse=0.75,
+                    specular=0.6,
+                    shininess=4,
+                    shade_levels=32,
+                    dithering=True,
+                ),
+            ),
+        ]
+
+        # 描画ノードをすべて球の子にしておき、選択中のものだけを表示する。
+        # 回転は親の球に持たせるので、切り替えても向きは変わらない
+        self.sphere = Node()
+        for _, _, node in self.modes:
+            self.sphere.add_child(node)
+        self.select_mode(len(self.modes) - 1)
         self.sphere_ry = 0
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -69,9 +95,19 @@ class Wireframe:
 
         pyxel.run(self.update, self.draw)
 
+    def select_mode(self, index):
+        self.mode_index = index
+        for i, (_, _, node) in enumerate(self.modes):
+            node.visible = i == index
+
     def update(self):
         # 処理測定開始
         self.measure_start = time.time()
+
+        # 数字キーで描画方法を切り替える
+        for i, (key, _, _) in enumerate(self.modes):
+            if pyxel.btnp(key):
+                self.select_mode(i)
 
         # Update処理（Z軸の向きが移植元と逆なので、Y軸回転の符号も逆になる）
         self.sphere_ry += 1
@@ -100,5 +136,10 @@ class Wireframe:
         pyxel.text(5, 15, f"UTIL {util_percent}%", 7)
         pyxel.rect(5, 25, util_percent, 5, 8)  # 簡易バーグラフ
 
+        # 描画方法の一覧（選択中のものを明るく表示する）
+        for i, (_, label, _) in enumerate(self.modes):
+            color = 31 if i == self.mode_index else 14
+            pyxel.text(5, 40 + i * 10, label, color)
 
-Wireframe()
+
+App()
