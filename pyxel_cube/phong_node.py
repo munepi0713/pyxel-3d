@@ -52,10 +52,10 @@ class PhongNode(SmoothNode):
             return self.ambient
 
         # 反射ベクトル R = 2(N·L)N - L と視線方向 V の内積。
-        # 移植元と同じ見た目にするため、V も移植元と同じ「画面の奥向き」にしている。
-        # 視点側にハイライトを出したい場合は reflect_z の符号を反転する
+        # カメラ座標系では V = (0, 0, 1)（手前向き）とみなせるので、R の Z だけでよい。
+        # 移植元は V が画面の奥向きになっていたため、ハイライトの位置が異なる
         reflect_z = 2 * diff * normal.z - self.light_dir.z
-        spec = max(0.0, -reflect_z) ** self.shininess * self.specular
+        spec = max(0.0, reflect_z) ** self.shininess * self.specular
 
         return min(1.0, self.ambient + diff * self.diffuse + spec)
 
