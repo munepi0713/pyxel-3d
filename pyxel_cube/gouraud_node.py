@@ -1,5 +1,4 @@
 import pyxel
-from pyxel.cube import Vec3
 from smooth_node import SmoothNode
 
 
@@ -9,13 +8,12 @@ class GouraudNode(SmoothNode):
 
     - 頂点ごとに明るさを計算し、三角形内で補間する
     - テクスチャは横方向に色 0, 1, 2, ... を並べただけの表で、U が明るさになる
-
-    light_dir は光源のある方向（カメラ座標系: 右 +X、上 +Y、手前 +Z）
     """
 
-    def __init__(self, geometry, light_dir=(1, -1, 1), ambient=0.2, shade_levels=8):
+    def __init__(self, geometry, light, ambient=0.2, shade_levels=8):
         super().__init__(geometry)
-        self.light_dir = Vec3(*light_dir).normalize()
+        self.light = light
+        self.light_dir = light.direction
         self.ambient = ambient
         self.shade_levels = shade_levels
 
@@ -29,5 +27,6 @@ class GouraudNode(SmoothNode):
         return (intensity * (self.shade_levels - 1) / self.shade_levels, 0.5)
 
     def on_draw(self):
+        self.light_dir = self.light.direction
         self.shaded(False)
         super().on_draw()

@@ -7,6 +7,7 @@ from pyxel.cube import Camera, Mat4, Node, Vec3
 from geometry import Geometry, generate_icosphere_mesh
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
+from light import Light
 from phong_node import PhongNode
 from wireframe_node import WireframeNode
 # from geometry import generate_sphere_mesh_with_faces
@@ -14,6 +15,9 @@ from wireframe_node import WireframeNode
 FPS = 30
 
 SCREEN_SIZE = 512
+
+# 矢印キーで光源を動かす速さ（度/フレーム）
+LIGHT_SPEED = 3
 
 # 移植元の投影倍率（距離 1 にある長さ 1 の物体が 300 ピクセルになる）
 PROJECTION_SCALE = 300
@@ -27,37 +31,36 @@ class App:
         # geometry = Geometry(*generate_sphere_mesh_with_faces(lat_steps=8, lon_steps=16))
         geometry = Geometry(*generate_icosphere_mesh(subdivisions=2, radius=1.0))
 
+        # 光源は1つだけ作り、すべての描画方法で共有する
+        self.light = Light(direction=(1, 1, 3))
+
         # 描画方法の一覧: (切り替えキー, 表示名, 描画ノード)
         self.modes = [
             (pyxel.KEY_1, "1: Wireframe", WireframeNode(geometry, color=7)),
             (
                 pyxel.KEY_2,
                 "2: Hidden line",
-                HiddenLineNode(geometry, bg_color=0, wired=True),
+                HiddenLineNode(geometry, self.light, bg_color=0, wired=True),
             ),
             (
                 pyxel.KEY_3,
                 "3: Flat shading",
                 HiddenLineNode(
                     geometry,
+                    self.light,
                     bg_color=0,
-                    light_dir=(1, -1, 1),
                     shade_levels=5,
                     base_color=7,
                     shade=True,
                 ),
             ),
-            (
-                pyxel.KEY_4,
-                "4: Gouraud shading",
-                GouraudNode(geometry, light_dir=(1, -1, 1)),
-            ),
+            (pyxel.KEY_4, "4: Gouraud shading", GouraudNode(geometry, self.light)),
             (
                 pyxel.KEY_5,
                 "5: Phong shading",
                 PhongNode(
                     geometry,
-                    light_dir=(1, 1, 3),
+                    self.light,
                     ambient=0.25,
                     diffuse=0.75,
                     specular=0.6,
@@ -109,6 +112,11 @@ class App:
             if pyxel.btnp(key):
                 self.select_mode(i)
 
+        # 矢印キーで光源を動かす
+        yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
+        pitch = pyxel.btn(pyxel.KEY_UP) - pyxel.btn(pyxel.KEY_DOWN)
+        self.light.rotate(yaw * LIGHT_SPEED, pitch * LIGHT_SPEED)
+
         # Update処理（Z軸の向きが移植元と逆なので、Y軸回転の符号も逆になる）
         self.sphere_ry += 1
         self.sphere.transform = Mat4.from_euler(
@@ -140,6 +148,10 @@ class App:
         for i, (_, label, _) in enumerate(self.modes):
             color = 31 if i == self.mode_index else 14
             pyxel.text(5, 40 + i * 10, label, color)
+
+        # 光源の方向（正の値が右・上）
+        light = f"Arrows: Light ({self.light.yaw:.0f}, {self.light.pitch:.0f})"
+        pyxel.text(5, 100, light, 14)
 
 
 App()
