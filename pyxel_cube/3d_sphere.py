@@ -39,9 +39,9 @@ ORBIT_SPEED = 2
 ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
 
 # 球の色（手前、奥、衛星の順）
-# - RGB 216 パレットでは RGB 値で指定する（各成分は 0x33 の倍数にする）
+# - Vivid RGB 216 パレットでは RGB 値で指定する（各成分は 0x33 の倍数にする）
 # - Pyxel 16 Extended パレットでは Pyxel 標準の色番号で指定する
-RGB_216_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
+VIVID_RGB_216_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
 PYXEL_16_EXTENDED_COLORS = (pyxel.COLOR_CYAN, pyxel.COLOR_RED, pyxel.COLOR_LIME)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
@@ -89,12 +89,12 @@ class App:
         self.light = Light(direction=(1, 1, 3))
 
         # 赤・緑・青をそれぞれ6階調ずつ組み合わせたパレット
-        rgb_216 = create_rgb_palette(
-            "RGB 216",
+        vivid_rgb_216 = create_rgb_palette(
+            "Vivid RGB 216",
             6,
             hidden_level=1,
             text_level=3,
-            material_rgbs=RGB_216_COLORS,
+            material_rgbs=VIVID_RGB_216_COLORS,
         )
 
         # Pyxel 標準16色と、それに各色の明暗と混ぜた色を足したパレット
@@ -109,7 +109,7 @@ class App:
         # パレットとディザリングの設定も、すべての描画方法で共有する
         self.color_scheme = ColorScheme(
             [
-                rgb_216,
+                vivid_rgb_216,
                 pyxel_16_extended,
                 Palette("Gray 32", gray_32, 4, 14, 31),
                 Palette("Gray 16", gray_16, 2, 8, 15),
