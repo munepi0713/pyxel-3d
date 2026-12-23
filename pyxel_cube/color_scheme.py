@@ -13,35 +13,20 @@ class ColorScheme:
     DITHER_OFF = 0
     DITHER_CHECKER = 1
     DITHER_BAYER = 2
-    DITHER_NAMES = ["OFF", "Checker", "Bayer 4x4"]
 
-    def __init__(self, palettes, material_count):
-        self.palettes = palettes
-        self.dithering = self.DITHER_BAYER
-
+    def __init__(self, material_count):
         # 番号 1〜255 を、球ごとに等分して割り当てる（0 は背景）
         count = MAX_STEP // material_count
         self.materials = [
             Material(self, i, range(1 + i * count, 1 + (i + 1) * count))
             for i in range(material_count)
         ]
-        self.select_palette(0)
 
-    @property
-    def palette(self):
-        return self.palettes[self.palette_index]
-
-    def select_palette(self, index):
-        self.palette_index = index % len(self.palettes)
-        pyxel.colors[:] = self.palette.colors
+    def select(self, palette, dithering):
+        self.palette = palette
+        self.dithering = dithering
+        pyxel.colors[:] = palette.colors
         self.code_tables = self.create_code_tables()
-        self.update_materials()
-
-    def select_dithering(self, dithering):
-        self.dithering = dithering % len(self.DITHER_NAMES)
-        self.update_materials()
-
-    def update_materials(self):
         for material in self.materials:
             material.update_texture_tables()
 

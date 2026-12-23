@@ -97,10 +97,10 @@ class Material:
 
         Shading は「色番号 × 面の明るさ」から2色の組を引く表だが、色番号の代わりに
         明るさの番号を使えば、テクスチャの明るさを好きな色に変換できる。
+        中身は、パレットを選んだときに update_texture_tables が書き込む。
         """
         if diffuse_max not in self.texture_tables:
             self.texture_tables[diffuse_max] = Shading([0] * (MAX_STEP + 1))
-            self.update_texture_tables()
         return self.texture_tables[diffuse_max]
 
     def update_texture_tables(self):
