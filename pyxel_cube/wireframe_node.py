@@ -10,6 +10,8 @@ class WireframeNode(Node):
     - 線の明るさは、その場所の光の当たり方で決める
     """
 
+    has_faces = False
+
     def __init__(self, geometry, light, color_scheme, ambient=0.25):
         super().__init__()
         self.lines = LitLines(geometry, light, color_scheme, ambient)

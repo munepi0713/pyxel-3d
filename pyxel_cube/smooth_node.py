@@ -13,6 +13,8 @@ class SmoothNode(Node):
     明るさの番号から色への変換は、ColorScheme の表が行う。
     """
 
+    has_faces = True
+
     def __init__(self, geometry, color_scheme):
         super().__init__()
         self.shading = color_scheme.texture_table

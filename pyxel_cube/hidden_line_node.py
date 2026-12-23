@@ -26,6 +26,7 @@ class HiddenLineNode(Node):
         self.bg_color = bg_color
         self.ambient = ambient
         self.wired = wired
+        self.has_faces = not wired
 
         # 面の色は1種類なので、色番号 0 の行だけを使う
         self.shading = Shading([0])
@@ -42,7 +43,7 @@ class HiddenLineNode(Node):
         max_level = Shading.LEVEL_COUNT - 1
         for level in range(Shading.LEVEL_COUNT):
             intensity = self.ambient + level / max_level * (1.0 - self.ambient)
-            self.shading[0, level] = self.color_scheme.shade(intensity)
+            self.shading[0, level] = self.color_scheme.face_colors(intensity)
 
         # Shading.direction は「光が進む向き」をワールド座標で指定する
         camera_transform = self.effective_camera.transform

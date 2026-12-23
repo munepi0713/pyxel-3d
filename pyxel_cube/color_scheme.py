@@ -1,6 +1,7 @@
 from typing import NamedTuple
 
 import pyxel
+from bayer_dither import BayerDither
 from pyxel.cube import Shading
 
 
@@ -22,12 +23,19 @@ class ColorScheme:
     パレットとディザリングの設定を持ち、すべての描画方法で共有する。
     """
 
+    # ディザリングの種類（隣り合う2色の間に作れる中間は、順に 0, 1, 15 段階）
+    DITHER_OFF = 0
+    DITHER_CHECKER = 1
+    DITHER_BAYER = 2
+    DITHER_NAMES = ["OFF", "Checker", "Bayer 4x4"]
+
     # テクスチャに入れる「明るさの番号」の個数。0 が最も暗く、255 が最も明るい
     STEP_COUNT = 256
 
-    def __init__(self, palettes, dithering=True):
+    def __init__(self, palettes, dithering=DITHER_BAYER):
         self.palettes = palettes
         self.dithering = dithering
+        self.bayer = BayerDither(pyxel.width, pyxel.height)
 
         # 明るさの番号 → 描画する2色 の表。
         # Shading は「色番号 × 面の明るさ」から2色の組を引く表で、2色が異なると
@@ -45,22 +53,38 @@ class ColorScheme:
         pyxel.colors[:] = self.palette.colors
         self.update_texture_table()
 
-    def set_dithering(self, dithering):
-        self.dithering = dithering
+    def select_dithering(self, dithering):
+        self.dithering = dithering % len(self.DITHER_NAMES)
         self.update_texture_table()
 
-    def shade(self, intensity):
-        """明るさを、描画する2色の組に変換する"""
+    def line_color(self, intensity):
+        """線の明るさを色に変換する（線にはディザリングをしない）"""
+        return int(intensity * (len(self.palette.colors) - 1))
+
+    def face_colors(self, intensity):
+        """面の明るさを、Shading に設定する2色の組に変換する"""
+        # Bayer では色への変換を後で行うので、ここでは明るさの番号のままにする
+        if self.dithering == self.DITHER_BAYER:
+            step = round(intensity * (self.STEP_COUNT - 1))
+            return (step, step)
+
         value = intensity * (len(self.palette.colors) - 1)
         color = int(value)
         # 端数が 0.5 以上なら、次の番号の色との市松模様にする
-        if self.dithering and value - color >= 0.5:
+        if self.dithering == self.DITHER_CHECKER and value - color >= 0.5:
             return (color, color + 1)
         return (color, color)
 
     def update_texture_table(self):
         for step in range(self.STEP_COUNT):
-            pair = self.shade(step / (self.STEP_COUNT - 1))
+            colors = self.face_colors(step / (self.STEP_COUNT - 1))
             # 明るさはテクスチャに含まれているので、面の明るさによらず同じ色にする
             for level in range(Shading.LEVEL_COUNT):
-                self.texture_table[step, level] = pair
+                self.texture_table[step, level] = colors
+
+    def draw(self, scene, has_faces):
+        """scene を画面全体に描画する。has_faces は面を塗る描画方法かどうか"""
+        if has_faces and self.dithering == self.DITHER_BAYER:
+            self.bayer.draw(scene, len(self.palette.colors))
+        else:
+            scene.draw(0, 0, pyxel.width, pyxel.height)

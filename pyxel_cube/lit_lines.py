@@ -32,7 +32,7 @@ class LitLines:
 
         ambient = self.ambient
         diffuse = 1.0 - ambient
-        shade = self.color_scheme.shade
+        line_color = self.color_scheme.line_color
         for start, end, normal in self.lines:
             intensity = ambient + max(0.0, normal.dot(light_dir)) * diffuse
-            node.line(start, end, shade(min(1.0, intensity))[0])
+            node.line(start, end, line_color(min(1.0, intensity)))

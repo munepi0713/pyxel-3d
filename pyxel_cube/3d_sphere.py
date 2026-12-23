@@ -108,7 +108,7 @@ class App:
 
         # D キーでディザリングを切り替える
         if pyxel.btnp(pyxel.KEY_D):
-            self.color_scheme.set_dithering(not self.color_scheme.dithering)
+            self.color_scheme.select_dithering(self.color_scheme.dithering + 1)
 
         # P キーでパレットを切り替える
         if pyxel.btnp(pyxel.KEY_P):
@@ -136,7 +136,8 @@ class App:
 
     def draw(self):
         # Draw処理（画面とZバッファのクリアも Pyxel Cube が行う）
-        self.scene.draw(0, 0, pyxel.width, pyxel.height)
+        _, _, node = self.modes[self.mode_index]
+        self.color_scheme.draw(self.scene, node.has_faces)
 
         # Utilization%の計算
         frame_compute_time = time.time() - self.measure_start
@@ -158,7 +159,7 @@ class App:
         light = f"Arrows: Light ({self.light.yaw:.0f}, {self.light.pitch:.0f})"
         pyxel.text(5, 100, light, text_color)
 
-        dithering = "ON" if self.color_scheme.dithering else "OFF"
+        dithering = self.color_scheme.DITHER_NAMES[self.color_scheme.dithering]
         pyxel.text(5, 110, f"D: Dithering {dithering}", text_color)
         pyxel.text(5, 120, f"P: Palette {palette.name}", text_color)
 
