@@ -15,7 +15,7 @@ from hidden_line_node import HiddenLineNode
 from light import Light
 from phong_node import PhongLightMap, PhongNode
 from pyxel.cube import Camera, Mat4, Node, Vec3
-from sphere import Sphere
+from sphere import Satellite, Sphere
 from wireframe_node import WireframeNode
 
 FPS = 30
@@ -30,6 +30,13 @@ LIGHT_SPEED = 3
 SPHERE_RADIUS = 1.2
 FRONT_POSITION = Vec3(0, 0, 0)
 BACK_POSITION = Vec3(2.1, 1.1, -3)
+
+# 手前の球のまわりを回る衛星。直径は手前の球の3分の1で、6秒で1周する。
+# 軌道は、手前の球の前では下、後ろでは上を通るように傾けている
+SATELLITE_RADIUS = SPHERE_RADIUS / 3
+ORBIT_RADIUS = 1.65
+ORBIT_SPEED = 2
+ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_x(30)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
 # - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
@@ -98,13 +105,15 @@ class App:
                 PhongNode(geometry, self.color_scheme, light_map),
             ]
 
-        def create_sphere(position):
-            nodes = [create_mode_nodes(geometry) for _, geometry in self.geometries]
-            return Sphere(position, SPHERE_RADIUS, nodes)
+        def create_nodes():
+            return [create_mode_nodes(geometry) for _, geometry in self.geometries]
 
-        # 陰線は Zバッファを無視して描くので、奥の球から順に描画する
-        self.front_sphere = create_sphere(FRONT_POSITION)
-        self.spheres = [create_sphere(BACK_POSITION), self.front_sphere]
+        self.front_sphere = Sphere(FRONT_POSITION, SPHERE_RADIUS, create_nodes())
+        self.back_sphere = Sphere(BACK_POSITION, SPHERE_RADIUS, create_nodes())
+        self.satellite = Satellite(
+            ORBIT, ORBIT_RADIUS, ORBIT_SPEED, SATELLITE_RADIUS, create_nodes()
+        )
+        self.spheres = [self.back_sphere, self.front_sphere, self.satellite]
         self.select_opacity(0)
         self.blending = True  # 半透明の表現（True: 混合、False: 網目）
         self.geometry_index = 0
@@ -141,6 +150,16 @@ class App:
         for sphere in self.spheres:
             sphere.select_node(self.geometry_index, self.mode_index)
 
+    def sort_spheres(self):
+        """
+        奥の球から順に描画されるように、シーンにつなぎ直す
+
+        陰線は Zバッファを無視して描くので、手前の球を後に描く必要がある
+        """
+        for sphere in sorted(self.spheres, key=lambda sphere: sphere.position.z):
+            self.scene.remove_child(sphere)
+            self.scene.add_child(sphere)
+
     def select_opacity(self, index):
         self.opacity_index = index % len(OPACITIES)
         self.front_sphere.opacity = OPACITIES[self.opacity_index]
@@ -174,13 +193,18 @@ class App:
         if pyxel.btnp(pyxel.KEY_G):
             self.select_geometry(self.geometry_index + 1)
 
+        # S キーで衛星の表示を切り替える
+        if pyxel.btnp(pyxel.KEY_S):
+            self.satellite.visible = not self.satellite.visible
+
         # 矢印キーで光源を動かす
         yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
         pitch = pyxel.btn(pyxel.KEY_UP) - pyxel.btn(pyxel.KEY_DOWN)
         self.light.rotate(yaw * LIGHT_SPEED, pitch * LIGHT_SPEED)
 
-        # Update処理（球の回転は Sphere.on_update で行う）
+        # Update処理（球の回転と衛星の移動は、それぞれの on_update で行う）
         self.scene.update()
+        self.sort_spheres()
 
         # FPS 計測
         now = time.time()
@@ -234,6 +258,9 @@ class App:
 
         geometry_name, _ = self.geometries[self.geometry_index]
         pyxel.text(5, 150, f"G: Geometry {geometry_name}", text_color)
+
+        satellite = "ON" if self.satellite.visible else "OFF"
+        pyxel.text(5, 160, f"S: Satellite {satellite}", text_color)
 
 
 App()

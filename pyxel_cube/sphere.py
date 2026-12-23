@@ -34,3 +34,21 @@ class Sphere(Node):
             .rotate_y(-self.ry)
             .scale_by(Vec3.ONE * self.radius)
         )
+
+
+class Satellite(Sphere):
+    """別の球のまわりを回り続ける球"""
+
+    def __init__(self, orbit, orbit_radius, orbit_speed, radius, nodes):
+        super().__init__(Vec3.ZERO, radius, nodes)
+        self.orbit = orbit  # 軌道面の位置と傾きを表す行列
+        self.orbit_radius = orbit_radius
+        self.orbit_speed = orbit_speed  # 度/フレーム
+        self.orbit_angle = 0
+
+    def on_update(self):
+        # 軌道面の上で手前にある点を、軌道面の軸のまわりに回す
+        self.orbit_angle = (self.orbit_angle - self.orbit_speed) % 360
+        start = Vec3(0, 0, self.orbit_radius)
+        self.position = start.to_world(self.orbit.rotate_y(self.orbit_angle))
+        super().on_update()
