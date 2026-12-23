@@ -1,6 +1,7 @@
 import math
 
 import pyxel
+from color_scheme import MAX_STEP
 from smooth_node import SmoothNode
 
 LIGHT_MAP_SIZE = 128
@@ -14,17 +15,8 @@ class PhongLightMap:
     そのため、同じ質感の物体はすべて1枚のライトマップを共有できる。
     """
 
-    def __init__(
-        self,
-        light,
-        max_step,
-        ambient=0.2,
-        diffuse=0.8,
-        specular=0.4,
-        shininess=32,
-    ):
+    def __init__(self, light, ambient, diffuse, specular, shininess):
         self.light = light
-        self.max_step = max_step
         self.ambient = ambient
         self.diffuse = diffuse
         self.specular = specular
@@ -75,10 +67,9 @@ class PhongLightMap:
 
         # 毎フレーム計算し直せるように、画像のメモリへまとめて書き込む
         lx, ly, lz = light_dir
-        max_step = self.max_step
         intensity = self.phong_intensity
         self.image.data_ptr()[:] = [
-            int(intensity(nx, ny, nz, lx, ly, lz) * max_step)
+            int(intensity(nx, ny, nz, lx, ly, lz) * MAX_STEP)
             for nx, ny, nz in self.normals
         ]
 

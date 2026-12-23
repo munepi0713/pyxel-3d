@@ -2,16 +2,18 @@ import math
 import time
 
 import pyxel
-from pyxel.cube import Camera, Mat4, Node, Vec3
-
+from bayer_dither import BayerDither
 from color_scheme import ColorScheme, Palette
+from flat_node import FlatNode
 from geometry import Geometry, generate_icosphere_mesh
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
 from phong_node import PhongLightMap, PhongNode
+from pyxel.cube import Camera, Mat4, Node, Vec3
 from sphere import Sphere
 from wireframe_node import WireframeNode
+
 # from geometry import generate_sphere_mesh_with_faces
 
 FPS = 30
@@ -33,13 +35,13 @@ BACK_POSITION = Vec3(2.1, 1.1, -3)
 # - 混合: 手前と奥の明るさを、この割合で混ぜる（blend.py）
 OPACITIES = [0.5, 0.25, 1.0, 0.75]
 
-# 描画方法の一覧: (切り替えキー, 表示名)
+# 描画方法の一覧: (切り替えキー, 表示名, 面を塗るかどうか)
 MODES = [
-    (pyxel.KEY_1, "1: Wireframe"),
-    (pyxel.KEY_2, "2: Hidden line"),
-    (pyxel.KEY_3, "3: Flat shading"),
-    (pyxel.KEY_4, "4: Gouraud shading"),
-    (pyxel.KEY_5, "5: Phong shading"),
+    (pyxel.KEY_1, "1: Wireframe", False),
+    (pyxel.KEY_2, "2: Hidden line", False),
+    (pyxel.KEY_3, "3: Flat shading", True),
+    (pyxel.KEY_4, "4: Gouraud shading", True),
+    (pyxel.KEY_5, "5: Phong shading", True),
 ]
 
 # 移植元の投影倍率（距離 1 にある長さ 1 の物体が 300 ピクセルになる）
@@ -57,7 +59,7 @@ class App:
         gray_16 = [i * 0x111111 for i in range(16)]
 
         # geometry = Geometry(*generate_sphere_mesh_with_faces(lat_steps=8, lon_steps=16))
-        geometry = Geometry(*generate_icosphere_mesh(subdivisions=2, radius=1.0))
+        geometry = Geometry(*generate_icosphere_mesh(subdivisions=2))
 
         # 光源は1つだけ作り、すべての描画方法で共有する
         self.light = Light(direction=(1, 1, 3))
@@ -71,13 +73,10 @@ class App:
             ]
         )
 
+        self.bayer = BayerDither(pyxel.width, pyxel.height)
+
         light_map = PhongLightMap(
-            self.light,
-            ColorScheme.STEP_COUNT - 1,
-            ambient=0.25,
-            diffuse=0.65,
-            specular=0.3,
-            shininess=32,
+            self.light, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
         )
 
         def create_sphere(position):
@@ -85,8 +84,8 @@ class App:
             shared = (geometry, self.light, self.color_scheme)
             mode_nodes = [
                 WireframeNode(*shared),
-                HiddenLineNode(*shared, wired=True),
                 HiddenLineNode(*shared),
+                FlatNode(*shared),
                 GouraudNode(*shared),
                 PhongNode(geometry, self.color_scheme, light_map),
             ]
@@ -114,7 +113,6 @@ class App:
         self.last_time = time.time()
         self.frame_counter = 0
         self.current_fps = 0
-        self.target_frame_time = 1.0 / FPS
         self.measure_start = 0.0
 
         pyxel.run(self.update, self.draw)
@@ -133,7 +131,7 @@ class App:
         self.measure_start = time.time()
 
         # 数字キーで描画方法を切り替える
-        for i, (key, _) in enumerate(MODES):
+        for i, (key, _, _) in enumerate(MODES):
             if pyxel.btnp(key):
                 self.select_mode(i)
 
@@ -171,22 +169,28 @@ class App:
 
     def draw(self):
         # Draw処理（画面とZバッファのクリアも Pyxel Cube が行う）
-        node = self.spheres[0].mode_nodes[self.mode_index]
-        blended_node = self.front_sphere if self.blending else None
-        self.color_scheme.draw(self.scene, node.has_faces, blended_node)
+        palette = self.color_scheme.palette
+        dithering = self.color_scheme.dithering
+        _, _, has_faces = MODES[self.mode_index]
+        # Bayer と、明るさを混ぜる半透明は、面を塗る描画方法でだけ使える
+        use_bayer = has_faces and dithering == ColorScheme.DITHER_BAYER
+        if use_bayer:
+            blended_node = self.front_sphere if self.blending else None
+            self.bayer.draw(self.scene, len(palette.colors), blended_node)
+        else:
+            self.scene.draw(0, 0, pyxel.width, pyxel.height)
 
         # Utilization%の計算
         frame_compute_time = time.time() - self.measure_start
-        util_percent = int(min(1.0, frame_compute_time / self.target_frame_time) * 100)
+        util_percent = int(min(1.0, frame_compute_time * FPS) * 100)
 
-        palette = self.color_scheme.palette
         text_color = palette.text_color
         pyxel.text(5, 5, f"FPS {self.current_fps}", text_color)
         pyxel.text(5, 15, f"UTIL {util_percent}%", text_color)
         pyxel.rect(5, 25, util_percent, 5, text_color)  # 簡易バーグラフ
 
         # 描画方法の一覧（選択中のものを明るく表示する）
-        for i, (_, label) in enumerate(MODES):
+        for i, (_, label, _) in enumerate(MODES):
             selected = i == self.mode_index
             color = palette.highlight_color if selected else text_color
             pyxel.text(5, 40 + i * 10, label, color)
@@ -195,14 +199,13 @@ class App:
         light = f"Arrows: Light ({self.light.yaw:.0f}, {self.light.pitch:.0f})"
         pyxel.text(5, 100, light, text_color)
 
-        dithering = self.color_scheme.DITHER_NAMES[self.color_scheme.dithering]
-        pyxel.text(5, 110, f"D: Dithering {dithering}", text_color)
+        dithering_name = ColorScheme.DITHER_NAMES[dithering]
+        pyxel.text(5, 110, f"D: Dithering {dithering_name}", text_color)
         pyxel.text(5, 120, f"P: Palette {palette.name}", text_color)
-        opacity = OPACITIES[self.opacity_index]
-        pyxel.text(5, 130, f"O: Opacity {opacity:.0%}", text_color)
+        pyxel.text(5, 130, f"O: Opacity {self.front_sphere.opacity:.0%}", text_color)
 
         translucency = "Blend" if self.blending else "Mesh"
-        if self.blending and not self.color_scheme.can_blend(node.has_faces):
+        if self.blending and not use_bayer:
             translucency = "Mesh (Blend N/A)"
         pyxel.text(5, 140, f"T: Translucency {translucency}", text_color)
 

@@ -12,10 +12,10 @@ class Geometry:
     """
 
     def __init__(self, points, faces):
-        self.points = points
+        self.points = [Vec3(*point) for point in points]
         self.faces = faces
         self.edges = extract_edges(faces)
-        self.vertex_normals = compute_vertex_normals(points, faces)
+        self.vertex_normals = compute_vertex_normals(self.points, faces)
 
     # 面（三角形）の Primitive。uvs は頂点ごとに (0, 0) で初期化しておく
     def create_triangles(self):
@@ -46,19 +46,18 @@ def extract_edges(faces):
 
 def compute_vertex_normals(points, faces):
     """頂点を共有する面の法線を足し合わせて、頂点法線を求める"""
-    vertices = [Vec3(*p) for p in points]
     normals = [Vec3.ZERO] * len(points)
     for face in faces:
-        v0, v1, v2 = (vertices[i] for i in face)
+        v0, v1, v2 = (points[i] for i in face)
         face_normal = (v1 - v0).cross(v2 - v0)
         for i in face:
             normals[i] += face_normal
     return [n.normalize() for n in normals]
 
 
-def generate_sphere_mesh_with_faces(radius=1.0, lat_steps=12, lon_steps=24):
+def generate_sphere_mesh_with_faces(lat_steps=12, lon_steps=24):
     """
-    球のメッシュ（頂点 + 三角形 faces）を生成する。
+    半径 1 の球のメッシュ（頂点 + 三角形 faces）を生成する。
 
     返り値:
         points: [(x, y, z), ...]
@@ -71,9 +70,9 @@ def generate_sphere_mesh_with_faces(radius=1.0, lat_steps=12, lon_steps=24):
             phi = 2.0 * math.pi * lon / lon_steps  # 0..2π
             points.append(
                 (
-                    radius * math.sin(theta) * math.cos(phi),
-                    radius * math.cos(theta),
-                    radius * math.sin(theta) * math.sin(phi),
+                    math.sin(theta) * math.cos(phi),
+                    math.cos(theta),
+                    math.sin(theta) * math.sin(phi),
                 )
             )
 
@@ -96,13 +95,13 @@ def generate_sphere_mesh_with_faces(radius=1.0, lat_steps=12, lon_steps=24):
     return points, faces
 
 
-def generate_icosphere_mesh(subdivisions=2, radius=1.0):
-    """正二十面体を細分化して、球のメッシュを生成する（CCW で外側向き）"""
+def generate_icosphere_mesh(subdivisions=2):
+    """正二十面体を細分化して、半径 1 の球のメッシュを生成する（CCW で外側向き）"""
     t = (1.0 + math.sqrt(5.0)) / 2.0  # golden ratio
 
     def norm(x, y, z):
-        length = math.sqrt(x * x + y * y + z * z)
-        return (radius * x / length, radius * y / length, radius * z / length)
+        length = math.hypot(x, y, z)
+        return (x / length, y / length, z / length)
 
     # fmt: off
     verts = [

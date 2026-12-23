@@ -2,6 +2,15 @@ import math
 
 from pyxel.cube import Vec3
 
+# 光が当たらないところの明るさ（Phong 以外の描画方法で共通）
+AMBIENT = 0.25
+
+
+def lambert(normal, light_dir):
+    """法線と光源の方向から、拡散光の明るさ（AMBIENT〜1）を求める"""
+    diffuse = max(0.0, normal.dot(light_dir))
+    return min(1.0, AMBIENT + diffuse * (1.0 - AMBIENT))
+
 
 class Light:
     """
@@ -12,7 +21,7 @@ class Light:
     方向はカメラ座標系（右 +X、上 +Y、手前 +Z）で、カメラに固定されている。
     """
 
-    def __init__(self, direction=(0, 0, 1)):
+    def __init__(self, direction):
         x, y, z = direction
         self.yaw = math.degrees(math.atan2(x, z))
         self.pitch = math.degrees(math.atan2(y, math.hypot(x, z)))

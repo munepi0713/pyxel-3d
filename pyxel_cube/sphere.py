@@ -27,6 +27,6 @@ class Sphere(Node):
         self.ry += 1
         self.transform = (
             Mat4.from_translation(self.position)
-            * Mat4.from_euler(Vec3(0, -self.ry, 0))
-            * Mat4.from_scale(Vec3(self.radius, self.radius, self.radius))
+            .rotate_y(-self.ry)
+            .scale_by(Vec3.ONE * self.radius)
         )

@@ -1,4 +1,5 @@
 import pyxel
+from blend import blend
 
 # 4x4 の Bayer 行列。数字の小さいピクセルから順に、次の番号の色に変わっていく
 BAYER_MATRIX = [
@@ -19,27 +20,26 @@ class BayerDither:
     色の代わりに明るさの番号（0〜255）を画像に描いてもらい、
     ピクセルの位置ごとに異なるしきい値で色に変換してから画面に書き込む。
 
-    1ピクセルずつ処理すると遅いので、しきい値が同じピクセルをまとめて変換する。
-    bytes.translate で全ピクセルを一度に色へ変換し、画面全体を1つの大きな整数と
-    みなしたビット演算（マスク）で、そのしきい値のピクセルだけを取り出す。
+    1ピクセルずつ処理すると遅いので、4列おきに取り出したピクセルを
+    bytes.translate でまとめて色に変換する。同じ列でも行によってしきい値が
+    異なるので、列全体を1つの大きな整数とみなしたビット演算（マスク）で、
+    そのしきい値の行だけを取り出す。
     """
 
     def __init__(self, width, height):
-        # マスクの模様が画面の端でずれないように、大きさは 4 の倍数に限る
+        # 模様が画面の端でずれないように、大きさは 4 の倍数に限る
         if width % SIZE or height % SIZE:
             raise ValueError("width and height must be multiples of 4")
         self.width = width
         self.height = height
         self.image = pyxel.Image(width, height)
-        self.masks = [self.create_mask(level) for level in range(LEVEL_COUNT)]
+        self.row_masks = [self.create_row_mask(y) for y in range(SIZE)]
         self.tables = {}  # 色数 → しきい値ごとの変換表
 
-    def create_mask(self, level):
-        """Bayer 行列の値が level のピクセルだけ 0xFF にしたマスクを作る"""
-        rows = [
-            bytes(0xFF if value == level else 0 for value in row) * (self.width // SIZE)
-            for row in BAYER_MATRIX
-        ]
+    def create_row_mask(self, y):
+        """4列おきに取り出したピクセルのうち、4行ごとの y 行目だけ 0xFF にする"""
+        row_width = self.width // SIZE
+        rows = [(b"\xff" if i == y else b"\0") * row_width for i in range(SIZE)]
         return int.from_bytes(b"".join(rows) * (self.height // SIZE), "little")
 
     def create_tables(self, color_count):
@@ -56,15 +56,43 @@ class BayerDither:
             )
         return tables
 
+    def draw(self, scene, color_count, blended_node=None):
+        """
+        scene を画面全体に描画する
+
+        blended_node を指定すると、そのノードの半透明（opacity）を、
+        網目ではなく明るさを混ぜて表現する
+        """
+        if blended_node is None or blended_node.opacity >= 1:
+            data = self.render(scene)
+        else:
+            data = self.render_blended(scene, blended_node)
+        self.present(data, color_count)
+
     def render(self, scene):
         """scene を画面の代わりに画像へ描き、明るさの番号のバイト列を返す"""
         scene.draw(0, 0, self.width, self.height, target=self.image)
         return bytes(self.image.data_ptr())
 
+    def render_blended(self, scene, node):
+        """node を消した画像と、不透明にした画像を混ぜる"""
+        opacity = node.opacity
+
+        node.visible = False
+        back = self.render(scene)
+
+        node.visible = True
+        node.opacity = 1
+        front = self.render(scene)
+
+        node.opacity = opacity
+        return blend(back, front, opacity)
+
     def present(self, data, color_count):
         """明るさの番号を色に変換して画面に書き込む"""
         if color_count not in self.tables:
             self.tables[color_count] = self.create_tables(color_count)
+        tables = self.tables[color_count]
 
         # 上下の何も描かれていない部分（番号 0）を省く。
         # 模様がずれないように、4行単位で切り取る
@@ -73,10 +101,13 @@ class BayerDither:
         data = data[start:].rstrip(b"\0")
         data += bytes(-len(data) % block)
 
-        result = 0
-        for mask, table in zip(self.masks, self.tables[color_count]):
-            result |= int.from_bytes(data.translate(table), "little") & mask
-
         pyxel.cls(0)
         screen = memoryview(pyxel.screen.data_ptr()).cast("B")
-        screen[start : start + len(data)] = result.to_bytes(len(data), "little")
+        screen = screen[start : start + len(data)]
+        for x in range(SIZE):
+            column = data[x::SIZE]
+            result = 0
+            for mask, levels in zip(self.row_masks, BAYER_MATRIX):
+                colors = column.translate(tables[levels[x]])
+                result |= int.from_bytes(colors, "little") & mask
+            screen[x::SIZE] = result.to_bytes(len(column), "little")

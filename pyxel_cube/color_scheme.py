@@ -1,9 +1,10 @@
 from typing import NamedTuple
 
 import pyxel
-from bayer_dither import BayerDither
-from blend import blend
 from pyxel.cube import Shading
+
+# テクスチャに入れる「明るさの番号」の最大値。0 が最も暗く、255 が最も明るい
+MAX_STEP = 255
 
 
 class Palette(NamedTuple):
@@ -30,19 +31,15 @@ class ColorScheme:
     DITHER_BAYER = 2
     DITHER_NAMES = ["OFF", "Checker", "Bayer 4x4"]
 
-    # テクスチャに入れる「明るさの番号」の個数。0 が最も暗く、255 が最も明るい
-    STEP_COUNT = 256
-
-    def __init__(self, palettes, dithering=DITHER_BAYER):
+    def __init__(self, palettes):
         self.palettes = palettes
-        self.dithering = dithering
-        self.bayer = BayerDither(pyxel.width, pyxel.height)
+        self.dithering = self.DITHER_BAYER
 
         # 明るさの番号 → 描画する2色 の表。
         # Shading は「色番号 × 面の明るさ」から2色の組を引く表で、2色が異なると
         # 画面上で市松模様（ディザリング）になる。色番号の代わりに明るさの番号を
         # 使えば、テクスチャの明るさを好きなパレットの色に変換できる
-        self.texture_table = Shading([0] * self.STEP_COUNT)
+        self.texture_table = Shading([0] * (MAX_STEP + 1))
         self.select_palette(0)
 
     @property
@@ -66,7 +63,7 @@ class ColorScheme:
         """面の明るさを、Shading に設定する2色の組に変換する"""
         # Bayer では色への変換を後で行うので、ここでは明るさの番号のままにする
         if self.dithering == self.DITHER_BAYER:
-            step = round(intensity * (self.STEP_COUNT - 1))
+            step = round(intensity * MAX_STEP)
             return (step, step)
 
         value = intensity * (len(self.palette.colors) - 1)
@@ -77,47 +74,8 @@ class ColorScheme:
         return (color, color)
 
     def update_texture_table(self):
-        for step in range(self.STEP_COUNT):
-            colors = self.face_colors(step / (self.STEP_COUNT - 1))
+        for step in range(MAX_STEP + 1):
+            colors = self.face_colors(step / MAX_STEP)
             # 明るさはテクスチャに含まれているので、面の明るさによらず同じ色にする
             for level in range(Shading.LEVEL_COUNT):
                 self.texture_table[step, level] = colors
-
-    def can_blend(self, has_faces):
-        """
-        明るさを混ぜる半透明を使えるか。has_faces は面を塗る描画方法かどうか
-
-        混ぜられるのは、色に変換する前の明るさの番号を画像に描くときだけ
-        """
-        return has_faces and self.dithering == self.DITHER_BAYER
-
-    def draw(self, scene, has_faces, blended_node=None):
-        """
-        scene を画面全体に描画する
-
-        blended_node を指定すると、そのノードの半透明（opacity）を、
-        網目ではなく明るさを混ぜて表現する。使えないときは網目になる
-        """
-        if not self.can_blend(has_faces):
-            scene.draw(0, 0, pyxel.width, pyxel.height)
-            return
-
-        if blended_node is None or blended_node.opacity >= 1:
-            data = self.bayer.render(scene)
-        else:
-            data = self.render_blended(scene, blended_node)
-        self.bayer.present(data, len(self.palette.colors))
-
-    def render_blended(self, scene, node):
-        """node を消した画像と、不透明にした画像を混ぜる"""
-        opacity = node.opacity
-
-        node.visible = False
-        back = self.bayer.render(scene)
-
-        node.visible = True
-        node.opacity = 1
-        front = self.bayer.render(scene)
-
-        node.opacity = opacity
-        return blend(back, front, opacity)

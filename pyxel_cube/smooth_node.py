@@ -13,12 +13,9 @@ class SmoothNode(Node):
     明るさの番号から色への変換は、ColorScheme の表が行う。
     """
 
-    has_faces = True
-
     def __init__(self, geometry, color_scheme):
         super().__init__()
         self.shading = color_scheme.texture_table
-        self.max_step = color_scheme.STEP_COUNT - 1
         self.triangles = geometry.create_triangles()
         self.vertex_normals = geometry.vertex_normals
         self.image = None
@@ -30,7 +27,7 @@ class SmoothNode(Node):
     def on_draw(self):
         # 法線をローカル座標系からカメラ座標系に変換する行列（逆転置行列）
         camera_transform = self.effective_camera.transform
-        normal_mat = (self.world_transform.inverse() * camera_transform).transpose()
+        normal_mat = camera_transform.to_local(self.world_transform).transpose()
 
         uvs = []
         for normal in self.vertex_normals:

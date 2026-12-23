@@ -53,7 +53,7 @@ pyxel run pyxel_cube/3d_sphere.py
 | --- | --- | --- |
 | `wireframe.py` | `3d_sphere.py` | 描画クラスをコードで差し替える代わりに、数字キーで切り替える |
 | `threed.py` | `geometry.py` | 座標変換・クリッピング・投影は `Node` / `Camera` / `Mat4` に任せ、形状データだけを持つ |
-| `wireframe_renderer.py` | `wireframe_node.py`<br>`lit_lines.py` | 辺を1本ずつ、光の当たり方に応じた明るさで描画 |
-| `hidden_line_renderer.py` | `hidden_line_node.py`<br>`lit_lines.py` | 面のソートを Zバッファに、明るさ計算を `Shading` に置き換え |
+| `wireframe_renderer.py` | `wireframe_node.py` | 辺を1本ずつ、光の当たり方に応じた明るさで描画 |
+| `hidden_line_renderer.py` | `hidden_line_node.py`<br>`flat_node.py` | 面のソートを Zバッファに、明るさ計算を `Shading` に置き換え |
 | `gouraud_renderer.py`<br>`z_gouraud_renderer.py` | `gouraud_node.py` | 頂点の明るさを UV にして、階調を並べたテクスチャを引く |
 | `phong_renderer.py` | `phong_node.py` | 頂点の法線を UV にして、計算済みのライトマップを引く |
