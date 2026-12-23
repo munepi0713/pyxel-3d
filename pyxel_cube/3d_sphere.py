@@ -36,7 +36,7 @@ class App:
 
         # 描画方法の一覧: (切り替えキー, 表示名, 描画ノード)
         self.modes = [
-            (pyxel.KEY_1, "1: Wireframe", WireframeNode(geometry, color=7)),
+            (pyxel.KEY_1, "1: Wireframe", WireframeNode(geometry, self.light)),
             (
                 pyxel.KEY_2,
                 "2: Hidden line",
@@ -45,14 +45,7 @@ class App:
             (
                 pyxel.KEY_3,
                 "3: Flat shading",
-                HiddenLineNode(
-                    geometry,
-                    self.light,
-                    bg_color=0,
-                    shade_levels=5,
-                    base_color=7,
-                    shade=True,
-                ),
+                HiddenLineNode(geometry, self.light, bg_color=0, shade=True),
             ),
             (
                 pyxel.KEY_4,
@@ -144,9 +137,9 @@ class App:
         frame_compute_time = time.time() - self.measure_start
         util_percent = int(min(1.0, frame_compute_time / self.target_frame_time) * 100)
 
-        pyxel.text(5, 5, f"FPS {self.current_fps}", 7)
-        pyxel.text(5, 15, f"UTIL {util_percent}%", 7)
-        pyxel.rect(5, 25, util_percent, 5, 8)  # 簡易バーグラフ
+        pyxel.text(5, 5, f"FPS {self.current_fps}", 14)
+        pyxel.text(5, 15, f"UTIL {util_percent}%", 14)
+        pyxel.rect(5, 25, util_percent, 5, 14)  # 簡易バーグラフ
 
         # 描画方法の一覧（選択中のものを明るく表示する）
         for i, (_, label, _) in enumerate(self.modes):

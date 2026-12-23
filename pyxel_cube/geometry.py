@@ -14,6 +14,7 @@ class Geometry:
     def __init__(self, points, faces):
         self.points = points
         self.faces = faces
+        self.edges = extract_edges(faces)
         self.vertex_normals = compute_vertex_normals(points, faces)
 
     # 面（三角形）の Primitive。uvs は頂点ごとに (0, 0) で初期化しておく
@@ -25,17 +26,22 @@ class Geometry:
             uvs=[0.0] * (len(self.points) * 2),
         )
 
-    # 辺（線分）の Primitive。隣り合う面が共有する辺は1本にまとめる
+    # 辺（線分）の Primitive
     def create_lines(self):
-        edges = set()
-        for i0, i1, i2 in self.faces:
-            for a, b in ((i0, i1), (i1, i2), (i2, i0)):
-                edges.add((min(a, b), max(a, b)))
         return Primitive(
             Primitive.MODE_LINES,
             [v for point in self.points for v in point],
-            [i for edge in sorted(edges) for i in edge],
+            [i for edge in self.edges for i in edge],
         )
+
+
+def extract_edges(faces):
+    """faces から辺を取り出す。隣り合う面が共有する辺は1本にまとめる"""
+    edges = set()
+    for i0, i1, i2 in faces:
+        for a, b in ((i0, i1), (i1, i2), (i2, i0)):
+            edges.add((min(a, b), max(a, b)))
+    return sorted(edges)
 
 
 def compute_vertex_normals(points, faces):
