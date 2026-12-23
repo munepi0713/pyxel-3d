@@ -21,7 +21,7 @@ class GouraudNode(SmoothNode):
         self.image = pyxel.Image(IMAGE_WIDTH, 1)
         self.image.data_ptr()[:] = list(range(IMAGE_WIDTH))
 
-    def normal_to_uv(self, normal):
+    def vertex_uv(self, point, normal):
         # 明るさ 0〜1 を、左端のピクセルの中央〜右端のピクセルの中央に対応させる
         x = lambert(normal, self.light_dir) * MAX_STEP + 0.5
         return (x / IMAGE_WIDTH, 0.5)

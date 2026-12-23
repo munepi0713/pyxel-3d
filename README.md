@@ -64,4 +64,4 @@ pyxel run pyxel_cube/3d_sphere.py
 | `wireframe_renderer.py` | `wireframe_node.py` | 辺を1本ずつ、光の当たり方に応じた明るさで描画 |
 | `hidden_line_renderer.py` | `hidden_line_node.py`<br>`flat_node.py` | 面のソートを Zバッファに、明るさ計算を `Shading` に置き換え |
 | `gouraud_renderer.py`<br>`z_gouraud_renderer.py` | `gouraud_node.py` | 頂点の明るさを UV にして、階調を並べたテクスチャを引く |
-| `phong_renderer.py` | `phong_node.py` | 頂点の法線を UV にして、計算済みのライトマップを引く |
+| `phong_renderer.py` | `phong_node.py` | 視線を基準に測った頂点の法線を UV にして、計算済みのライトマップを引く |

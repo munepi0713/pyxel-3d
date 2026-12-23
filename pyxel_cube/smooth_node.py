@@ -17,11 +17,12 @@ class SmoothNode(Node):
         super().__init__()
         self.shading = material.texture_table(diffuse_max)
         self.triangles = geometry.create_triangles()
+        self.points = geometry.points
         self.vertex_normals = geometry.vertex_normals
         self.image = None
 
-    def normal_to_uv(self, normal):
-        """カメラ座標系の単位法線を、テクスチャのUVに変換する"""
+    def vertex_uv(self, point, normal):
+        """頂点（ローカル座標系）と単位法線（カメラ座標系）から、UVを決める"""
         raise NotImplementedError
 
     def on_draw(self):
@@ -30,8 +31,9 @@ class SmoothNode(Node):
         normal_mat = camera_transform.to_local(self.world_transform).transpose()
 
         uvs = []
-        for normal in self.vertex_normals:
-            uvs += self.normal_to_uv(normal.to_world_dir(normal_mat).normalize())
+        for point, normal in zip(self.points, self.vertex_normals):
+            normal = normal.to_world_dir(normal_mat).normalize()
+            uvs += self.vertex_uv(point, normal)
         self.triangles.uvs[:] = uvs
 
         self.prim(Mat4.IDENTITY, self.triangles, self.image)

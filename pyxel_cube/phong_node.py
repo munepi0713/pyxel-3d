@@ -2,6 +2,7 @@ import math
 
 import pyxel
 from palette import MAX_STEP
+from pyxel.cube import Vec3
 from smooth_node import SmoothNode
 
 LIGHT_MAP_SIZE = 128
@@ -13,14 +14,17 @@ class PhongLightMap:
 
     平行光源なので、明るさは物体の位置によらず、法線の向きだけで決まる。
     そのため、同じ質感の物体はすべて1枚のライトマップを共有できる。
+
+    specular は、光が正面から当たるところでの、diffuse に上乗せする明るさ。
     """
 
     def __init__(self, light, ambient, diffuse, specular, shininess):
         self.light = light
         self.ambient = ambient
         self.diffuse = diffuse
-        self.specular = specular
         self.shininess = shininess
+        # 正面では、diffuse だけの明るさから最大の明るさまで 1 - (ambient + diffuse) 残る
+        self.highlight_strength = specular / (1.0 - ambient - diffuse)
 
         self.image = pyxel.Image(LIGHT_MAP_SIZE, LIGHT_MAP_SIZE)
         self.normals = self.create_normals()
@@ -29,18 +33,29 @@ class PhongLightMap:
     # -----------------------------
     # 法線 → 光強度（0〜1）
     # -----------------------------
-    def phong_intensity(self, nx, ny, nz, lx, ly, lz):
-        diff = nx * lx + ny * ly + nz * lz
+    def phong_intensity(self, nx, ny, nz, light, half):
+        """
+        light は光源の方向、half は光源と視線のちょうど中間の方向。
+        視線方向は V = (0, 0, 1)（手前向き）とみなす
+        """
+        diff = nx * light[0] + ny * light[1] + nz * light[2]
         if diff <= 0:
             return self.ambient
+        intensity = self.ambient + diff * self.diffuse
 
-        # 反射ベクトル R = 2(N·L)N - L と視線方向 V の内積。
-        # カメラ座標系では V = (0, 0, 1)（手前向き）とみなせるので、R の Z だけでよい。
-        # 移植元は V が画面の奥向きになっていたため、ハイライトの位置が異なる
-        reflect_z = 2 * diff * nz - lz
-        spec = max(0.0, reflect_z) ** self.shininess * self.specular
+        # 法線が half と一致するところで、光が視線の方向に反射する。
+        # 法線が half から角度 a だけずれると、反射光は 2a ずれるので、cos(2a) を使う。
+        # 法線のずれだけで決まるので、光源がどの方向にあっても、
+        # 球面上では同じ大きさの円いハイライトになる
+        cos = nx * half[0] + ny * half[1] + nz * half[2]
+        cos = 2 * cos * cos - 1
+        if cos <= 0:
+            return intensity
+        spec = min(1.0, cos**self.shininess * self.highlight_strength)
 
-        return min(1.0, self.ambient + diff * self.diffuse + spec)
+        # 単純に足すと、diffuse が弱い横からの光ではハイライトも暗く小さくなるので、
+        # 今の明るさから最大の明るさまでの、残りの割合として加える
+        return intensity + (1.0 - intensity) * spec
 
     def create_normals(self):
         """ライトマップの各ピクセルに対応する法線を求める"""
@@ -66,10 +81,11 @@ class PhongLightMap:
         self.light_dir = light_dir
 
         # 毎フレーム計算し直せるように、画像のメモリへまとめて書き込む
-        lx, ly, lz = light_dir
+        light = tuple(light_dir)
+        half = tuple((light_dir + Vec3(0, 0, 1)).normalize())
         intensity = self.phong_intensity
         self.image.data_ptr()[:] = [
-            int(intensity(nx, ny, nz, lx, ly, lz) * MAX_STEP)
+            int(intensity(nx, ny, nz, light, half) * MAX_STEP)
             for nx, ny, nz in self.normals
         ]
 
@@ -79,7 +95,11 @@ class PhongNode(SmoothNode):
     Phong シェーディング
 
     法線を三角形内で補間し、ピクセルごとにライトマップから明るさを引く。
-    法線の X, Y をそのまま UV として使う（MatCap と呼ばれる手法）。
+    法線の X, Y を UV として使う（MatCap と呼ばれる手法）。
+
+    法線は、カメラの向きではなく、カメラからその頂点を見る向きを基準に測る。
+    画面の中央にない球は斜めから見ることになるが、こうすると、どの球でも
+    見た目の同じ位置に、同じ明るさとハイライトが付く。
     """
 
     def __init__(self, geometry, material, light_map):
@@ -87,9 +107,15 @@ class PhongNode(SmoothNode):
         self.light_map = light_map
         self.image = light_map.image
 
-    def normal_to_uv(self, normal):
-        return (0.5 + normal.x * 0.5, 0.5 - normal.y * 0.5)
+    def vertex_uv(self, point, normal):
+        # 頂点からカメラに向かう方向を Z 軸、画面の右と上に近い方向を X 軸と Y 軸とする
+        z_axis = -point.to_world(self.camera_mat).normalize()
+        x_axis = Vec3(z_axis.z, 0, -z_axis.x).normalize()
+        y_axis = z_axis.cross(x_axis)
+        return (0.5 + normal.dot(x_axis) * 0.5, 0.5 - normal.dot(y_axis) * 0.5)
 
     def on_draw(self):
         self.light_map.update()
+        # 頂点をローカル座標系からカメラ座標系に変換する行列
+        self.camera_mat = self.world_transform.to_local(self.effective_camera.transform)
         super().on_draw()
