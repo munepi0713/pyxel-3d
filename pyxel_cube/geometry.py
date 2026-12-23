@@ -63,8 +63,10 @@ def generate_sphere_mesh_with_faces(lat_steps=12, lon_steps=24):
         points: [(x, y, z), ...]
         faces : [(i0, i1, i2), ...]    # CCW（反時計回り）で外側向き
     """
-    points = []
-    for lat in range(lat_steps + 1):
+    # 北極、途中の緯度、南極の順に並べる。極の法線が正しく求まるように、
+    # 極の頂点は経度ごとに分けず、1つずつにする
+    points = [(0.0, 1.0, 0.0)]
+    for lat in range(1, lat_steps):
         theta = math.pi * lat / lat_steps  # 0..π（北極→南極）
         for lon in range(lon_steps):
             phi = 2.0 * math.pi * lon / lon_steps  # 0..2π
@@ -76,8 +78,14 @@ def generate_sphere_mesh_with_faces(lat_steps=12, lon_steps=24):
                 )
             )
 
+    points.append((0.0, -1.0, 0.0))
+
     def idx(lat, lon):
-        return lat * lon_steps + (lon % lon_steps)
+        if lat == 0:
+            return 0
+        if lat == lat_steps:
+            return len(points) - 1
+        return 1 + (lat - 1) * lon_steps + lon % lon_steps
 
     # 四角形を2つの三角形に分割する。極でつぶれる三角形は作らない
     faces = []

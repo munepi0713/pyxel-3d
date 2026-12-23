@@ -5,7 +5,11 @@ import pyxel
 from bayer_dither import BayerDither
 from color_scheme import ColorScheme, Palette
 from flat_node import FlatNode
-from geometry import Geometry, generate_icosphere_mesh
+from geometry import (
+    Geometry,
+    generate_icosphere_mesh,
+    generate_sphere_mesh_with_faces,
+)
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
@@ -13,8 +17,6 @@ from phong_node import PhongLightMap, PhongNode
 from pyxel.cube import Camera, Mat4, Node, Vec3
 from sphere import Sphere
 from wireframe_node import WireframeNode
-
-# from geometry import generate_sphere_mesh_with_faces
 
 FPS = 30
 
@@ -58,8 +60,14 @@ class App:
         gray_32 = list(pyxel.colors)
         gray_16 = [i * 0x111111 for i in range(16)]
 
-        # geometry = Geometry(*generate_sphere_mesh_with_faces(lat_steps=8, lon_steps=16))
-        geometry = Geometry(*generate_icosphere_mesh(subdivisions=2))
+        # 球の形の一覧: (表示名, 形状データ)
+        self.geometries = [
+            ("Icosphere", Geometry(*generate_icosphere_mesh(subdivisions=2))),
+            (
+                "UV sphere",
+                Geometry(*generate_sphere_mesh_with_faces(lat_steps=8, lon_steps=16)),
+            ),
+        ]
 
         # 光源は1つだけ作り、すべての描画方法で共有する
         self.light = Light(direction=(1, 1, 3))
@@ -79,23 +87,27 @@ class App:
             self.light, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
         )
 
-        def create_sphere(position):
+        def create_mode_nodes(geometry):
             # 描画ノード。MODES と同じ順に並べる
             shared = (geometry, self.light, self.color_scheme)
-            mode_nodes = [
+            return [
                 WireframeNode(*shared),
                 HiddenLineNode(*shared),
                 FlatNode(*shared),
                 GouraudNode(*shared),
                 PhongNode(geometry, self.color_scheme, light_map),
             ]
-            return Sphere(position, SPHERE_RADIUS, mode_nodes)
+
+        def create_sphere(position):
+            nodes = [create_mode_nodes(geometry) for _, geometry in self.geometries]
+            return Sphere(position, SPHERE_RADIUS, nodes)
 
         # 陰線は Zバッファを無視して描くので、奥の球から順に描画する
         self.front_sphere = create_sphere(FRONT_POSITION)
         self.spheres = [create_sphere(BACK_POSITION), self.front_sphere]
         self.select_opacity(0)
         self.blending = True  # 半透明の表現（True: 混合、False: 網目）
+        self.geometry_index = 0
         self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -119,8 +131,15 @@ class App:
 
     def select_mode(self, index):
         self.mode_index = index
+        self.update_visible_nodes()
+
+    def select_geometry(self, index):
+        self.geometry_index = index % len(self.geometries)
+        self.update_visible_nodes()
+
+    def update_visible_nodes(self):
         for sphere in self.spheres:
-            sphere.select_mode(index)
+            sphere.select_node(self.geometry_index, self.mode_index)
 
     def select_opacity(self, index):
         self.opacity_index = index % len(OPACITIES)
@@ -150,6 +169,10 @@ class App:
         # T キーで半透明の表現を切り替える
         if pyxel.btnp(pyxel.KEY_T):
             self.blending = not self.blending
+
+        # G キーで球の形を切り替える
+        if pyxel.btnp(pyxel.KEY_G):
+            self.select_geometry(self.geometry_index + 1)
 
         # 矢印キーで光源を動かす
         yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
@@ -208,6 +231,9 @@ class App:
         if self.blending and not use_bayer:
             translucency = "Mesh (Blend N/A)"
         pyxel.text(5, 140, f"T: Translucency {translucency}", text_color)
+
+        geometry_name, _ = self.geometries[self.geometry_index]
+        pyxel.text(5, 150, f"G: Geometry {geometry_name}", text_color)
 
 
 App()
