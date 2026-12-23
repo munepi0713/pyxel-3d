@@ -27,8 +27,10 @@ SPHERE_RADIUS = 1.2
 FRONT_POSITION = Vec3(0, 0, 0)
 BACK_POSITION = Vec3(2.1, 1.1, -3)
 
-# 手前の球の不透明度の一覧。Pyxel Cube は、この割合のピクセルだけを
-# 4x4 の規則的な模様で残して描くので、残りのすき間から奥が透けて見える
+# 手前の球の不透明度の一覧。半透明の表現は2種類ある
+# - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
+#   残して描くので、残りのすき間から奥が透けて見える
+# - 混合: 手前と奥の明るさを、この割合で混ぜる（blend.py）
 OPACITIES = [0.5, 0.25, 1.0, 0.75]
 
 # 描画方法の一覧: (切り替えキー, 表示名)
@@ -94,6 +96,7 @@ class App:
         self.front_sphere = create_sphere(FRONT_POSITION)
         self.spheres = [create_sphere(BACK_POSITION), self.front_sphere]
         self.select_opacity(0)
+        self.blending = True  # 半透明の表現（True: 混合、False: 網目）
         self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -146,6 +149,10 @@ class App:
         if pyxel.btnp(pyxel.KEY_O):
             self.select_opacity(self.opacity_index + 1)
 
+        # T キーで半透明の表現を切り替える
+        if pyxel.btnp(pyxel.KEY_T):
+            self.blending = not self.blending
+
         # 矢印キーで光源を動かす
         yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
         pitch = pyxel.btn(pyxel.KEY_UP) - pyxel.btn(pyxel.KEY_DOWN)
@@ -165,7 +172,8 @@ class App:
     def draw(self):
         # Draw処理（画面とZバッファのクリアも Pyxel Cube が行う）
         node = self.spheres[0].mode_nodes[self.mode_index]
-        self.color_scheme.draw(self.scene, node.has_faces)
+        blended_node = self.front_sphere if self.blending else None
+        self.color_scheme.draw(self.scene, node.has_faces, blended_node)
 
         # Utilization%の計算
         frame_compute_time = time.time() - self.measure_start
@@ -192,6 +200,11 @@ class App:
         pyxel.text(5, 120, f"P: Palette {palette.name}", text_color)
         opacity = OPACITIES[self.opacity_index]
         pyxel.text(5, 130, f"O: Opacity {opacity:.0%}", text_color)
+
+        translucency = "Blend" if self.blending else "Mesh"
+        if self.blending and not self.color_scheme.can_blend(node.has_faces):
+            translucency = "Mesh (Blend N/A)"
+        pyxel.text(5, 140, f"T: Translucency {translucency}", text_color)
 
 
 App()

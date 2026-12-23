@@ -56,13 +56,15 @@ class BayerDither:
             )
         return tables
 
-    def draw(self, scene, color_count):
-        """scene を明るさの番号で描き、色に変換して画面に書き込む"""
+    def render(self, scene):
+        """scene を画面の代わりに画像へ描き、明るさの番号のバイト列を返す"""
+        scene.draw(0, 0, self.width, self.height, target=self.image)
+        return bytes(self.image.data_ptr())
+
+    def present(self, data, color_count):
+        """明るさの番号を色に変換して画面に書き込む"""
         if color_count not in self.tables:
             self.tables[color_count] = self.create_tables(color_count)
-
-        scene.draw(0, 0, self.width, self.height, target=self.image)
-        data = bytes(self.image.data_ptr())
 
         # 上下の何も描かれていない部分（番号 0）を省く。
         # 模様がずれないように、4行単位で切り取る

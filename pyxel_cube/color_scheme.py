@@ -2,6 +2,7 @@ from typing import NamedTuple
 
 import pyxel
 from bayer_dither import BayerDither
+from blend import blend
 from pyxel.cube import Shading
 
 
@@ -82,9 +83,41 @@ class ColorScheme:
             for level in range(Shading.LEVEL_COUNT):
                 self.texture_table[step, level] = colors
 
-    def draw(self, scene, has_faces):
-        """scene を画面全体に描画する。has_faces は面を塗る描画方法かどうか"""
-        if has_faces and self.dithering == self.DITHER_BAYER:
-            self.bayer.draw(scene, len(self.palette.colors))
-        else:
+    def can_blend(self, has_faces):
+        """
+        明るさを混ぜる半透明を使えるか。has_faces は面を塗る描画方法かどうか
+
+        混ぜられるのは、色に変換する前の明るさの番号を画像に描くときだけ
+        """
+        return has_faces and self.dithering == self.DITHER_BAYER
+
+    def draw(self, scene, has_faces, blended_node=None):
+        """
+        scene を画面全体に描画する
+
+        blended_node を指定すると、そのノードの半透明（opacity）を、
+        網目ではなく明るさを混ぜて表現する。使えないときは網目になる
+        """
+        if not self.can_blend(has_faces):
             scene.draw(0, 0, pyxel.width, pyxel.height)
+            return
+
+        if blended_node is None or blended_node.opacity >= 1:
+            data = self.bayer.render(scene)
+        else:
+            data = self.render_blended(scene, blended_node)
+        self.bayer.present(data, len(self.palette.colors))
+
+    def render_blended(self, scene, node):
+        """node を消した画像と、不透明にした画像を混ぜる"""
+        opacity = node.opacity
+
+        node.visible = False
+        back = self.bayer.render(scene)
+
+        node.visible = True
+        node.opacity = 1
+        front = self.bayer.render(scene)
+
+        node.opacity = opacity
+        return blend(back, front, opacity)
