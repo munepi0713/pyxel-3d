@@ -21,14 +21,13 @@ class PhongNode(SmoothNode):
         self,
         geometry,
         light,
+        color_scheme,
         ambient=0.2,
         diffuse=0.8,
         specular=0.4,
         shininess=32,
-        shade_levels=16,
-        dithering=False,
     ):
-        super().__init__(geometry, shade_levels, dithering)
+        super().__init__(geometry, color_scheme)
         self.light = light
         self.ambient = ambient
         self.diffuse = diffuse
@@ -56,7 +55,7 @@ class PhongNode(SmoothNode):
         return min(1.0, self.ambient + diff * self.diffuse + spec)
 
     # -----------------------------
-    # ライトマップ: (法線X, 法線Y) → 0.5 階調刻みの番号
+    # ライトマップ: (法線X, 法線Y) → 明るさの番号
     # -----------------------------
     def create_map_normals(self):
         """ライトマップの各ピクセルに対応する法線を求める"""
@@ -82,7 +81,7 @@ class PhongNode(SmoothNode):
 
         # 毎フレーム計算し直せるように、画像のメモリへまとめて書き込む
         lx, ly, lz = light_dir
-        max_step = self.step_count - 1
+        max_step = self.max_step
         intensity = self.phong_intensity
         self.image.data_ptr()[:] = [
             int(intensity(nx, ny, nz, lx, ly, lz) * max_step)

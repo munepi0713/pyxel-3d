@@ -5,13 +5,13 @@ class LitLines:
     """
     光の当たり方に応じて明るさが変わる線
 
-    1本の線は1色で描き、明るさは線の中央の法線で決める。
+    1本の線は1色で描き（ディザリングはしない）、明るさは線の中央の法線で決める。
     """
 
-    def __init__(self, geometry, light, ambient=0.25, shade_levels=32):
+    def __init__(self, geometry, light, color_scheme, ambient=0.25):
         self.light = light
         self.ambient = ambient
-        self.shade_levels = shade_levels
+        self.color_scheme = color_scheme
 
         # 線の一覧: (始点, 終点, 中央の法線)
         self.lines = []
@@ -32,7 +32,7 @@ class LitLines:
 
         ambient = self.ambient
         diffuse = 1.0 - ambient
-        max_shade = self.shade_levels - 1
+        shade = self.color_scheme.shade
         for start, end, normal in self.lines:
             intensity = ambient + max(0.0, normal.dot(light_dir)) * diffuse
-            node.line(start, end, int(intensity * max_shade))
+            node.line(start, end, shade(min(1.0, intensity))[0])
