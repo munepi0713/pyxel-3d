@@ -1,8 +1,6 @@
+from border_node import LINE_DEPTH_OFFSET
 from pyxel.cube import Mat4
 from wireframe_node import WireframeNode
-
-# 面と同じ位置にある線が面に埋もれないよう、線の深度だけ手前にずらす量
-LINE_DEPTH_OFFSET = -0.1
 
 
 class HiddenLineNode(WireframeNode):

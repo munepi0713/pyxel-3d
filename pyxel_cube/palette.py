@@ -48,7 +48,7 @@ def create_extended_palette(name, base, material_colors, opacities):
         return {c for i in range(Shading.LEVEL_COUNT) for c in shading[color, i]}
 
     front, *others = material_colors
-    # 背景と、フラットシェーディングの輪郭線は 0 番の色で描かれる
+    # 背景と境界線は 0 番の色で描かれる
     front_colors = sorted({0} | shades(front))
     back_colors = sorted({0}.union(*map(shades, others)))
     # 混ぜた色は shading を作った後に足すので、濃淡には使われない

@@ -1,6 +1,7 @@
 import time
 
 import pyxel
+from border_node import BorderNode
 from color_scheme import ColorScheme
 from compositor import Compositor
 from flat_node import FlatNode
@@ -137,11 +138,17 @@ class App:
         def create_nodes(material):
             return [create_mode_nodes(geo, material) for _, geo in self.geometries]
 
+        def create_borders():
+            return [BorderNode(geometry) for _, geometry in self.geometries]
+
         self.front_sphere = Sphere(
-            FRONT_POSITION, SPHERE_RADIUS, create_nodes(front_material)
+            FRONT_POSITION,
+            SPHERE_RADIUS,
+            create_nodes(front_material),
+            create_borders(),
         )
         self.back_sphere = Sphere(
-            BACK_POSITION, SPHERE_RADIUS, create_nodes(back_material)
+            BACK_POSITION, SPHERE_RADIUS, create_nodes(back_material), create_borders()
         )
         self.satellite = Satellite(
             ORBIT,
@@ -149,11 +156,13 @@ class App:
             ORBIT_SPEED,
             SATELLITE_RADIUS,
             create_nodes(satellite_material),
+            create_borders(),
         )
         self.spheres = [self.back_sphere, self.front_sphere, self.satellite]
         self.select_opacity(0)
         self.blending = True  # 半透明の表現（True: 混合、False: 網目）
         self.geometry_index = 0
+        self.border = False  # 面の境界線（面を塗る描画方法でだけ切り替えられる）
         self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -184,8 +193,11 @@ class App:
         self.update_visible_nodes()
 
     def update_visible_nodes(self):
+        # 線だけの描画方法には境界線の設定は関係なく、いつも線が描かれる
+        _, _, has_faces = MODES[self.mode_index]
+        border_visible = self.border and has_faces
         for sphere in self.spheres:
-            sphere.select_node(self.geometry_index, self.mode_index)
+            sphere.select_node(self.geometry_index, self.mode_index, border_visible)
 
     def sort_spheres(self):
         """
@@ -229,6 +241,11 @@ class App:
         # G キーで球の形を切り替える
         if pyxel.btnp(pyxel.KEY_G):
             self.select_geometry(self.geometry_index + 1)
+
+        # B キーで面の境界線の表示を切り替える
+        if pyxel.btnp(pyxel.KEY_B):
+            self.border = not self.border
+            self.update_visible_nodes()
 
         # S キーで衛星の表示を切り替える
         if pyxel.btnp(pyxel.KEY_S):
@@ -301,6 +318,11 @@ class App:
 
         satellite = "ON" if self.satellite.visible else "OFF"
         pyxel.text(5, 160, f"S: Satellite {satellite}", text_color)
+
+        border = "ON" if self.border else "OFF"
+        if not has_faces:
+            border = "ON (Always)"
+        pyxel.text(5, 170, f"B: Border {border}", text_color)
 
 
 App()

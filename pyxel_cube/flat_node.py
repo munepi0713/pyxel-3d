@@ -1,4 +1,3 @@
-from hidden_line_node import LINE_DEPTH_OFFSET
 from light import AMBIENT
 from pyxel.cube import Mat4, Node, Shading
 
@@ -16,7 +15,6 @@ class FlatNode(Node):
         self.light = light
         self.material = material
         self.triangles = geometry.create_triangles()
-        self.outlines = geometry.create_lines()
 
         # 面の色は1種類なので、色番号 0 の行だけを使う
         self.shading = Shading([0])
@@ -34,7 +32,3 @@ class FlatNode(Node):
         self.shading.direction = -self.light.direction.to_world_dir(camera_transform)
 
         self.prim(Mat4.IDENTITY, self.triangles, 0)
-
-        # 輪郭線を背景色で描く
-        self.depth_offset(LINE_DEPTH_OFFSET)
-        self.prim(Mat4.IDENTITY, self.outlines, 0)
