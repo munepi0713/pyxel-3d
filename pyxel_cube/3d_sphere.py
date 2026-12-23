@@ -27,6 +27,10 @@ SPHERE_RADIUS = 1.2
 FRONT_POSITION = Vec3(0, 0, 0)
 BACK_POSITION = Vec3(2.1, 1.1, -3)
 
+# 手前の球の不透明度の一覧。Pyxel Cube は、この割合のピクセルだけを
+# 4x4 の規則的な模様で残して描くので、残りのすき間から奥が透けて見える
+OPACITIES = [0.5, 0.25, 1.0, 0.75]
+
 # 描画方法の一覧: (切り替えキー, 表示名)
 MODES = [
     (pyxel.KEY_1, "1: Wireframe"),
@@ -87,7 +91,9 @@ class App:
             return Sphere(position, SPHERE_RADIUS, mode_nodes)
 
         # 陰線は Zバッファを無視して描くので、奥の球から順に描画する
-        self.spheres = [create_sphere(BACK_POSITION), create_sphere(FRONT_POSITION)]
+        self.front_sphere = create_sphere(FRONT_POSITION)
+        self.spheres = [create_sphere(BACK_POSITION), self.front_sphere]
+        self.select_opacity(0)
         self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -115,6 +121,10 @@ class App:
         for sphere in self.spheres:
             sphere.select_mode(index)
 
+    def select_opacity(self, index):
+        self.opacity_index = index % len(OPACITIES)
+        self.front_sphere.opacity = OPACITIES[self.opacity_index]
+
     def update(self):
         # 処理測定開始
         self.measure_start = time.time()
@@ -131,6 +141,10 @@ class App:
         # P キーでパレットを切り替える
         if pyxel.btnp(pyxel.KEY_P):
             self.color_scheme.select_palette(self.color_scheme.palette_index + 1)
+
+        # O キーで手前の球の不透明度を切り替える
+        if pyxel.btnp(pyxel.KEY_O):
+            self.select_opacity(self.opacity_index + 1)
 
         # 矢印キーで光源を動かす
         yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
@@ -176,6 +190,8 @@ class App:
         dithering = self.color_scheme.DITHER_NAMES[self.color_scheme.dithering]
         pyxel.text(5, 110, f"D: Dithering {dithering}", text_color)
         pyxel.text(5, 120, f"P: Palette {palette.name}", text_color)
+        opacity = OPACITIES[self.opacity_index]
+        pyxel.text(5, 130, f"O: Opacity {opacity:.0%}", text_color)
 
 
 App()
