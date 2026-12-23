@@ -5,25 +5,20 @@ class LitLines:
     """
     光の当たり方に応じて明るさが変わる線
 
-    Pyxel Cube の線は1本につき1色なので、辺を短い線分に分割し、
-    線分ごとに法線を補間して明るさを決める。
+    1本の線は1色で描き、明るさは線の中央の法線で決める。
     """
 
-    def __init__(self, geometry, light, ambient=0.25, shade_levels=32, divisions=4):
+    def __init__(self, geometry, light, ambient=0.25, shade_levels=32):
         self.light = light
         self.ambient = ambient
         self.shade_levels = shade_levels
 
-        # 線分の一覧: (始点, 終点, 中央の法線)
-        self.segments = []
+        # 線の一覧: (始点, 終点, 中央の法線)
+        self.lines = []
         for i0, i1 in geometry.edges:
             p0, p1 = Vec3(*geometry.points[i0]), Vec3(*geometry.points[i1])
             n0, n1 = geometry.vertex_normals[i0], geometry.vertex_normals[i1]
-            for i in range(divisions):
-                start = p0.lerp(p1, i / divisions)
-                end = p0.lerp(p1, (i + 1) / divisions)
-                normal = n0.lerp(n1, (i + 0.5) / divisions).normalize()
-                self.segments.append((start, end, normal))
+            self.lines.append((p0, p1, (n0 + n1).normalize()))
 
     def draw(self, node):
         """node の on_draw の中から呼び出して、node の座標系で描画する"""
@@ -38,6 +33,6 @@ class LitLines:
         ambient = self.ambient
         diffuse = 1.0 - ambient
         max_shade = self.shade_levels - 1
-        for start, end, normal in self.segments:
+        for start, end, normal in self.lines:
             intensity = ambient + max(0.0, normal.dot(light_dir)) * diffuse
             node.line(start, end, int(intensity * max_shade))

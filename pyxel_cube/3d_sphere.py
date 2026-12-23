@@ -9,6 +9,7 @@ from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
 from phong_node import PhongNode
+from smooth_node import SmoothNode
 from wireframe_node import WireframeNode
 # from geometry import generate_sphere_mesh_with_faces
 
@@ -63,7 +64,6 @@ class App:
                     specular=0.6,
                     shininess=4,
                     shade_levels=32,
-                    dithering=True,
                 ),
             ),
         ]
@@ -74,6 +74,7 @@ class App:
         for _, _, node in self.modes:
             self.sphere.add_child(node)
         self.select_mode(len(self.modes) - 1)
+        self.set_dithering(True)
         self.sphere_ry = 0
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
@@ -100,6 +101,12 @@ class App:
         for i, (_, _, node) in enumerate(self.modes):
             node.visible = i == index
 
+    def set_dithering(self, dithering):
+        self.dithering = dithering
+        for _, _, node in self.modes:
+            if isinstance(node, SmoothNode):
+                node.set_dithering(dithering)
+
     def update(self):
         # 処理測定開始
         self.measure_start = time.time()
@@ -108,6 +115,10 @@ class App:
         for i, (key, _, _) in enumerate(self.modes):
             if pyxel.btnp(key):
                 self.select_mode(i)
+
+        # D キーでディザリングを切り替える
+        if pyxel.btnp(pyxel.KEY_D):
+            self.set_dithering(not self.dithering)
 
         # 矢印キーで光源を動かす
         yaw = pyxel.btn(pyxel.KEY_RIGHT) - pyxel.btn(pyxel.KEY_LEFT)
@@ -149,6 +160,9 @@ class App:
         # 光源の方向（正の値が右・上）
         light = f"Arrows: Light ({self.light.yaw:.0f}, {self.light.pitch:.0f})"
         pyxel.text(5, 100, light, 14)
+
+        dithering = "ON" if self.dithering else "OFF"
+        pyxel.text(5, 110, f"D: Dithering {dithering}", 14)
 
 
 App()

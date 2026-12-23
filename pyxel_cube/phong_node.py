@@ -1,7 +1,6 @@
 import math
 
 import pyxel
-from pyxel.cube import Shading
 from smooth_node import SmoothNode
 
 LIGHT_MAP_SIZE = 128
@@ -29,20 +28,16 @@ class PhongNode(SmoothNode):
         shade_levels=16,
         dithering=False,
     ):
-        super().__init__(geometry)
+        super().__init__(geometry, shade_levels, dithering)
         self.light = light
         self.ambient = ambient
         self.diffuse = diffuse
         self.specular = specular
         self.shininess = shininess
-        self.shade_levels = shade_levels
-        self.dithering = dithering
 
         self.image = pyxel.Image(LIGHT_MAP_SIZE, LIGHT_MAP_SIZE)
         self.map_normals = self.create_map_normals()
         self.map_light_dir = None  # ライトマップを計算したときの光源の方向
-        if dithering:
-            self.shading = self.create_dither_table()
 
     # -----------------------------
     # 法線 → 光強度（0〜1）
@@ -61,7 +56,7 @@ class PhongNode(SmoothNode):
         return min(1.0, self.ambient + diff * self.diffuse + spec)
 
     # -----------------------------
-    # ライトマップ: (法線X, 法線Y) → 色
+    # ライトマップ: (法線X, 法線Y) → 0.5 階調刻みの番号
     # -----------------------------
     def create_map_normals(self):
         """ライトマップの各ピクセルに対応する法線を求める"""
@@ -85,38 +80,18 @@ class PhongNode(SmoothNode):
             return
         self.map_light_dir = light_dir
 
-        # ディザリング時は、色番号の代わりに 0.5 階調刻みの番号を入れる
-        scale = self.shade_levels - 1
-        offset = 0.0
-        if self.dithering:
-            scale *= 2
-            offset = 0.5
-
         # 毎フレーム計算し直せるように、画像のメモリへまとめて書き込む
         lx, ly, lz = light_dir
+        max_step = self.step_count - 1
         intensity = self.phong_intensity
         self.image.data_ptr()[:] = [
-            int(intensity(nx, ny, nz, lx, ly, lz) * scale + offset)
+            int(intensity(nx, ny, nz, lx, ly, lz) * max_step)
             for nx, ny, nz in self.map_normals
         ]
-
-    # -----------------------------
-    # ディザリング表: 0.5 階調刻みの番号 → 市松模様にする2色
-    # -----------------------------
-    def create_dither_table(self):
-        # Shading は「テクスチャの色番号 × 面の明るさ」から2色の組を引く表なので、
-        # 面の明るさによらず同じ2色を返すようにすれば、ディザリングだけに使える
-        count = self.shade_levels * 2 - 1
-        shading = Shading([0] * count)
-        for i in range(count):
-            for level in range(Shading.LEVEL_COUNT):
-                shading[i, level] = (i // 2, (i + 1) // 2)
-        return shading
 
     def normal_to_uv(self, normal):
         return (0.5 + normal.x * 0.5, 0.5 - normal.y * 0.5)
 
     def on_draw(self):
         self.update_light_map()
-        self.shaded(self.dithering)
         super().on_draw()
