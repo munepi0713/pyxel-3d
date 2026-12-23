@@ -1,3 +1,4 @@
+from bayer_dither import OFFSETS
 from light import AMBIENT
 from palette import MAX_STEP
 from pyxel.cube import Shading
@@ -11,15 +12,20 @@ class Material:
     """
     球の色。明るさ（0〜1）を画面の色に変換する
 
-    color は球の色番号で、カラーパレットのときだけ使う。
+    index は球の番号で、カラーパレットではこれに対応する色を使う。
     codes は、カラーパレットで Bayer ディザリングをするときに、この球が使う番号の範囲。
     """
 
-    def __init__(self, color_scheme, color, codes):
+    def __init__(self, color_scheme, index, codes):
         self.color_scheme = color_scheme
-        self.color = color
+        self.index = index
         self.codes = codes
         self.texture_tables = {}  # diffuse_max → 表
+
+    @property
+    def color(self):
+        """球の色番号（カラーパレットのときだけ使える）"""
+        return self.color_scheme.palette.material_colors[self.index]
 
     def shading_level(self, intensity, diffuse_max):
         """
@@ -76,6 +82,19 @@ class Material:
             return self.codes[round(level / MAX_LEVEL * (len(self.codes) - 1))]
         return round(intensity * MAX_STEP)
 
+    def code_levels(self):
+        """この球が使う番号と、濃淡の段階（0〜7 の実数）を順に返す"""
+        for i, code in enumerate(self.codes):
+            yield code, i / (len(self.codes) - 1) * MAX_LEVEL
+
+    def fill_code_table(self, table, offset_index):
+        """番号 → 色番号 の表のうち、この球の番号の分を埋める"""
+        shading = self.color_scheme.palette.shading
+        for code, position in self.code_levels():
+            level = min(MAX_LEVEL, int(position + OFFSETS[offset_index]))
+            # Bayer 行列の前半と後半は市松模様に並ぶので、2色の組もそのまま表せる
+            table[code] = shading[self.color, level][offset_index >= len(OFFSETS) // 2]
+
     def code_colors(self):
         """この球が使う番号と、その色 (赤, 緑, 青)（0〜255）を順に返す"""
         palette = self.color_scheme.palette
@@ -88,8 +107,7 @@ class Material:
             )
 
         # 段階と段階の間は、なめらかにつなぐ
-        for i, code in enumerate(self.codes):
-            position = i / (len(self.codes) - 1) * MAX_LEVEL
+        for code, position in self.code_levels():
             level = min(int(position), MAX_LEVEL - 1)
             t = position - level
             yield (

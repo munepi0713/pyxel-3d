@@ -1,8 +1,8 @@
 import time
 
 import pyxel
-from bayer_dither import BayerDither
 from color_scheme import ColorScheme
+from compositor import Compositor
 from flat_node import FlatNode
 from geometry import (
     Geometry,
@@ -12,7 +12,7 @@ from geometry import (
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
-from palette import Palette, create_rgb_palette
+from palette import Palette, create_extended_palette, create_rgb_palette
 from phong_node import PhongLightMap, PhongNode
 from pyxel.cube import Camera, Mat4, Node, Vec3
 from sphere import Satellite, Sphere
@@ -38,15 +38,16 @@ ORBIT_RADIUS = 1.75
 ORBIT_SPEED = 2
 ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
 
-# 球の色。RGB 216 パレットのときだけ使う（各成分は 0x33 の倍数にする）
-FRONT_COLOR = 0x3366FF
-BACK_COLOR = 0xFF3333
-SATELLITE_COLOR = 0x33CC33
+# 球の色（手前、奥、衛星の順）
+# - RGB 216 パレットでは RGB 値で指定する（各成分は 0x33 の倍数にする）
+# - Pyxel 256 パレットでは Pyxel 標準の色番号で指定する
+RGB_216_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
+PYXEL_256_COLORS = (pyxel.COLOR_CYAN, pyxel.COLOR_RED, pyxel.COLOR_LIME)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
 # - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
 #   残して描くので、残りのすき間から奥が透けて見える
-# - 混合: 手前と奥の明るさを、この割合で混ぜる（blend.py）
+# - 混合: 手前と奥の色を、この割合で混ぜる（compositor.py）
 OPACITIES = [0.5, 0.25, 1.0, 0.75]
 
 # 描画方法の一覧: (切り替えキー, 表示名, 面を塗るかどうか)
@@ -70,7 +71,7 @@ class App:
         pyxel.init(SCREEN_SIZE, SCREEN_SIZE, title="3D Sphere (Pyxel Cube)", fps=FPS)
 
         # リソースを読み込むとパレットも置き換わるので、その前後の色を保存しておく
-        pyxel_16 = list(pyxel.colors)
+        pyxel_colors = list(pyxel.colors)
         pyxel.load("my_resource.pyxres")
         gray_32 = list(pyxel.colors)
         gray_16 = [i * 0x111111 for i in range(16)]
@@ -88,24 +89,37 @@ class App:
         self.light = Light(direction=(1, 1, 3))
 
         # 赤・緑・青をそれぞれ6階調ずつ組み合わせたパレット
-        rgb_216 = create_rgb_palette("RGB 216", 6, hidden_level=1, text_level=3)
+        rgb_216 = create_rgb_palette(
+            "RGB 216",
+            6,
+            hidden_level=1,
+            text_level=3,
+            material_rgbs=RGB_216_COLORS,
+        )
+
+        # Pyxel 標準16色と、それに各色の明暗と混ぜた色を足したパレット
+        pyxel_16 = Palette("Pyxel 16", pyxel_colors, 1, 13, 7)
+        pyxel_256 = create_extended_palette(
+            "Pyxel 256",
+            pyxel_16,
+            PYXEL_256_COLORS,
+            [opacity for opacity in OPACITIES if opacity < 1],
+        )
 
         # パレットとディザリングの設定も、すべての描画方法で共有する
         self.color_scheme = ColorScheme(
             [
                 rgb_216,
+                pyxel_256,
                 Palette("Gray 32", gray_32, 4, 14, 31),
                 Palette("Gray 16", gray_16, 2, 8, 15),
-                Palette("Pyxel 16", pyxel_16, 1, 13, 7),
+                pyxel_16,
             ],
-            material_colors=[
-                rgb_216.colors.index(color)
-                for color in (FRONT_COLOR, BACK_COLOR, SATELLITE_COLOR)
-            ],
+            material_count=3,
         )
         front_material, back_material, satellite_material = self.color_scheme.materials
 
-        self.bayer = BayerDither(pyxel.width, pyxel.height)
+        self.compositor = Compositor(pyxel.width, pyxel.height)
 
         light_map = PhongLightMap(
             self.light, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
@@ -244,11 +258,14 @@ class App:
         palette = self.color_scheme.palette
         dithering = self.color_scheme.dithering
         _, _, has_faces = MODES[self.mode_index]
-        # Bayer と、明るさを混ぜる半透明は、面を塗る描画方法でだけ使える
+        # Bayer と、色を混ぜる半透明は、面を塗る描画方法でだけ使える。
+        # 混色の早見表がないパレットでは、混ぜられるのは Bayer のときだけ
         use_bayer = has_faces and dithering == ColorScheme.DITHER_BAYER
-        if use_bayer:
-            blended_node = self.front_sphere if self.blending else None
-            self.bayer.draw(self.scene, self.color_scheme, blended_node)
+        can_blend = use_bayer or (has_faces and palette.mixer is not None)
+        use_blend = self.blending and can_blend
+        if use_bayer or use_blend:
+            blended_node = self.front_sphere if use_blend else None
+            self.compositor.draw(self.scene, self.color_scheme, blended_node)
         else:
             self.scene.draw(0, 0, pyxel.width, pyxel.height)
 
@@ -277,7 +294,7 @@ class App:
         pyxel.text(5, 130, f"O: Opacity {self.front_sphere.opacity:.0%}", text_color)
 
         translucency = "Blend" if self.blending else "Mesh"
-        if self.blending and not use_bayer:
+        if self.blending and not can_blend:
             translucency = "Mesh (Blend N/A)"
         pyxel.text(5, 140, f"T: Translucency {translucency}", text_color)
 
