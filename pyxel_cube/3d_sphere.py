@@ -54,7 +54,11 @@ class App:
                     shade=True,
                 ),
             ),
-            (pyxel.KEY_4, "4: Gouraud shading", GouraudNode(geometry, self.light)),
+            (
+                pyxel.KEY_4,
+                "4: Gouraud shading",
+                GouraudNode(geometry, self.light, ambient=0.25, shade_levels=32),
+            ),
             (
                 pyxel.KEY_5,
                 "5: Phong shading",
