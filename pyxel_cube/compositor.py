@@ -68,18 +68,11 @@ class Compositor:
     def compose(self, layers, color_scheme, opacity):
         """画像（1枚か、奥と手前の2枚）を1枚に混ぜて、色番号のバイト列を返す"""
         mixer = color_scheme.palette.mixer
-        if mixer:
-            # 先に色番号に変換してから、混色の早見表で混ぜる
-            if color_scheme.dithering == color_scheme.DITHER_BAYER:
-                tables = color_scheme.code_tables
-                layers = [self.bayer.dither(data, tables) for data in layers]
-            return mixer.blend(*layers, opacity) if len(layers) > 1 else layers[0]
-
-        # 成分（階調パレットでは明るさ、RGB パレットでは赤・緑・青）ごとに
-        # 混ぜてから変換する。成分ごとの値を足し合わせると、色番号になる
-        result = 0
-        for to_channel, tables in color_scheme.channel_tables:
-            channels = [data.translate(to_channel) for data in layers]
-            data = blend(*channels, opacity) if len(channels) > 1 else channels[0]
-            result += int.from_bytes(self.bayer.dither(data, tables), "little")
-        return result.to_bytes(len(layers[0]), "little")
+        # 階調パレットでは、番号（明るさ）を混ぜてから色番号に変換する
+        if len(layers) > 1 and not mixer:
+            layers = [blend(*layers, opacity)]
+        if color_scheme.dithering == color_scheme.DITHER_BAYER:
+            tables = color_scheme.code_tables
+            layers = [self.bayer.dither(data, tables) for data in layers]
+        # カラーパレットでは、色番号に変換してから、混色の早見表で混ぜる
+        return mixer.blend(*layers, opacity) if len(layers) > 1 else layers[0]

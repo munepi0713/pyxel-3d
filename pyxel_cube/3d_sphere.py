@@ -12,7 +12,7 @@ from geometry import (
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
-from palette import Palette, create_extended_palette, create_rgb_palette
+from palette import Palette, create_extended_palette
 from phong_node import PhongLightMap, PhongNode
 from pyxel.cube import Camera, Mat4, Node, Vec3
 from sphere import Satellite, Sphere
@@ -39,9 +39,9 @@ ORBIT_SPEED = 2
 ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
 
 # 球の色（手前、奥、衛星の順）
-# - Vivid RGB 216 パレットでは RGB 値で指定する（各成分は 0x33 の倍数にする）
+# - RGB 3 Extended パレットでは RGB 値で指定する
 # - Pyxel 16 Extended パレットでは Pyxel 標準の色番号で指定する
-VIVID_RGB_216_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
+RGB_3_EXTENDED_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
 PYXEL_16_EXTENDED_COLORS = (pyxel.COLOR_CYAN, pyxel.COLOR_RED, pyxel.COLOR_LIME)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
@@ -88,28 +88,26 @@ class App:
         # 光源は1つだけ作り、すべての描画方法で共有する
         self.light = Light(direction=(1, 1, 3))
 
-        # 赤・緑・青をそれぞれ6階調ずつ組み合わせたパレット
-        vivid_rgb_216 = create_rgb_palette(
-            "Vivid RGB 216",
-            6,
-            hidden_level=1,
-            text_level=3,
-            material_rgbs=VIVID_RGB_216_COLORS,
+        # 球の3色と、背景・陰線・文字の色だけのパレット
+        rgb_3 = Palette(
+            "RGB 3", [0, *RGB_3_EXTENDED_COLORS, 0x333333, 0x999999, 0xFFFFFF], 4, 5, 6
         )
-
-        # Pyxel 標準16色と、それに各色の明暗と混ぜた色を足したパレット
+        # Pyxel 標準16色のパレット
         pyxel_16 = Palette("Pyxel 16", pyxel_colors, 1, 13, 7)
+
+        # それぞれに、各色の明暗と、半透明で混ざった色を足したパレット
+        opacities = [opacity for opacity in OPACITIES if opacity < 1]
+        rgb_3_extended = create_extended_palette(
+            "RGB 3 Extended", rgb_3, (1, 2, 3), opacities
+        )
         pyxel_16_extended = create_extended_palette(
-            "Pyxel 16 Extended",
-            pyxel_16,
-            PYXEL_16_EXTENDED_COLORS,
-            [opacity for opacity in OPACITIES if opacity < 1],
+            "Pyxel 16 Extended", pyxel_16, PYXEL_16_EXTENDED_COLORS, opacities
         )
 
         # パレットとディザリングの設定も、すべての描画方法で共有する
         self.color_scheme = ColorScheme(
             [
-                vivid_rgb_216,
+                rgb_3_extended,
                 pyxel_16_extended,
                 Palette("Gray 32", gray_32, 4, 14, 31),
                 Palette("Gray 16", gray_16, 2, 8, 15),

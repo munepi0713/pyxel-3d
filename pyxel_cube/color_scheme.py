@@ -34,11 +34,7 @@ class ColorScheme:
     def select_palette(self, index):
         self.palette_index = index % len(self.palettes)
         pyxel.colors[:] = self.palette.colors
-        # Bayer ディザリングで、番号を色に変換する表
-        if self.palette.mixer:
-            self.code_tables = self.create_code_tables()
-        else:
-            self.channel_tables = self.create_channel_tables()
+        self.code_tables = self.create_code_tables()
         self.update_materials()
 
     def select_dithering(self, dithering):
@@ -51,6 +47,16 @@ class ColorScheme:
 
     def create_code_tables(self):
         """Material.code の番号 → 色番号 の表を、Bayer のしきい値ごとに作る"""
+        if not self.palette.shading:
+            max_level = len(self.palette.colors) - 1
+            return [
+                bytes(
+                    min(max_level, int(step / MAX_STEP * max_level + offset))
+                    for step in range(MAX_STEP + 1)
+                )
+                for offset in OFFSETS
+            ]
+
         tables = []
         for offset_index in range(len(OFFSETS)):
             table = bytearray(MAX_STEP + 1)
@@ -58,37 +64,3 @@ class ColorScheme:
                 material.fill_code_table(table, offset_index)
             tables.append(bytes(table))
         return tables
-
-    def create_channel_tables(self):
-        """
-        成分ごとに、次の2つの表の組を作る
-
-        - Material.code の番号 → 成分の明るさ（0〜255）
-        - 成分の明るさ → 階調 * 重み（Bayer のしきい値ごと）
-        """
-        if self.palette.shading:
-            to_channels = [bytearray(MAX_STEP + 1) for _ in range(3)]  # 赤、緑、青
-            for material in self.materials:
-                for code, color in material.code_colors():
-                    for table, value in zip(to_channels, color):
-                        table[code] = value
-        else:
-            to_channels = [bytes(range(MAX_STEP + 1))]  # 番号がそのまま明るさになる
-
-        # 成分ごとの階調数（すべての成分の階調の組み合わせが、パレットの色数になる）
-        level_count = round(len(self.palette.colors) ** (1 / len(to_channels)))
-        max_level = level_count - 1
-        return [
-            (
-                to_channel,
-                [
-                    bytes(
-                        min(max_level, int(value / MAX_STEP * max_level + offset))
-                        * level_count**i
-                        for value in range(MAX_STEP + 1)
-                    )
-                    for offset in OFFSETS
-                ],
-            )
-            for i, to_channel in enumerate(to_channels)
-        ]

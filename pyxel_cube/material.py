@@ -82,38 +82,14 @@ class Material:
             return self.codes[round(level / MAX_LEVEL * (len(self.codes) - 1))]
         return round(intensity * MAX_STEP)
 
-    def code_levels(self):
-        """この球が使う番号と、濃淡の段階（0〜7 の実数）を順に返す"""
-        for i, code in enumerate(self.codes):
-            yield code, i / (len(self.codes) - 1) * MAX_LEVEL
-
     def fill_code_table(self, table, offset_index):
         """番号 → 色番号 の表のうち、この球の番号の分を埋める"""
         shading = self.color_scheme.palette.shading
-        for code, position in self.code_levels():
+        for i, code in enumerate(self.codes):
+            position = i / (len(self.codes) - 1) * MAX_LEVEL
             level = min(MAX_LEVEL, int(position + OFFSETS[offset_index]))
             # Bayer 行列の前半と後半は市松模様に並ぶので、2色の組もそのまま表せる
             table[code] = shading[self.color, level][offset_index >= len(OFFSETS) // 2]
-
-    def code_colors(self):
-        """この球が使う番号と、その色 (赤, 緑, 青)（0〜255）を順に返す"""
-        palette = self.color_scheme.palette
-        # 濃淡の各段階の色。2色の組（市松模様）は、混ぜた色とみなす
-        ramp = []
-        for level in range(Shading.LEVEL_COUNT):
-            pair = [palette.colors[i] for i in palette.shading[self.color, level]]
-            ramp.append(
-                [sum(rgb >> shift & 0xFF for rgb in pair) / 2 for shift in (16, 8, 0)]
-            )
-
-        # 段階と段階の間は、なめらかにつなぐ
-        for code, position in self.code_levels():
-            level = min(int(position), MAX_LEVEL - 1)
-            t = position - level
-            yield (
-                code,
-                [round(a + (b - a) * t) for a, b in zip(ramp[level], ramp[level + 1])],
-            )
 
     def texture_table(self, diffuse_max=1.0):
         """

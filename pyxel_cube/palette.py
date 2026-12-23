@@ -28,29 +28,9 @@ class Palette(NamedTuple):
     mixer: ColorMixer | None = None  # 混色の早見表
 
 
-def create_rgb_palette(name, level_count, hidden_level, text_level, material_rgbs):
-    """
-    赤・緑・青の階調のすべての組み合わせを並べた、カラーパレットを作る
-
-    色番号 = 赤 + 緑 * 階調数 + 青 * 階調数の2乗
-    """
-    levels = [round(i / (level_count - 1) * 255) for i in range(level_count)]
-    colors = [r << 16 | g << 8 | b for b in levels for g in levels for r in levels]
-    gray = 1 + level_count + level_count**2  # この数の倍数が無彩色になる
-    return Palette(
-        name,
-        colors,
-        hidden_level * gray,
-        text_level * gray,
-        (level_count - 1) * gray,
-        tuple(colors.index(rgb) for rgb in material_rgbs),
-        Shading(colors),
-    )
-
-
 def create_extended_palette(name, base, material_colors, opacities):
     """
-    階調パレット base の色番号をそのまま残し、後ろに次の色を足したカラーパレットを作る
+    base の色番号をそのまま残し、後ろに次の色を足したカラーパレットを作る
 
     1. 各色の明暗: Shading が、どの色にもなめらかな濃淡を選べるようになる
     2. 混ぜた色: 手前の球（material_colors の最初の色）越しに、ほかの球と背景が
