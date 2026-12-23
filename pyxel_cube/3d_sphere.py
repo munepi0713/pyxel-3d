@@ -40,9 +40,9 @@ ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
 
 # 球の色（手前、奥、衛星の順）
 # - RGB 216 パレットでは RGB 値で指定する（各成分は 0x33 の倍数にする）
-# - Pyxel 256 パレットでは Pyxel 標準の色番号で指定する
+# - Pyxel 16 Extended パレットでは Pyxel 標準の色番号で指定する
 RGB_216_COLORS = (0x3366FF, 0xFF3333, 0x33CC33)
-PYXEL_256_COLORS = (pyxel.COLOR_CYAN, pyxel.COLOR_RED, pyxel.COLOR_LIME)
+PYXEL_16_EXTENDED_COLORS = (pyxel.COLOR_CYAN, pyxel.COLOR_RED, pyxel.COLOR_LIME)
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
 # - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
@@ -99,10 +99,10 @@ class App:
 
         # Pyxel 標準16色と、それに各色の明暗と混ぜた色を足したパレット
         pyxel_16 = Palette("Pyxel 16", pyxel_colors, 1, 13, 7)
-        pyxel_256 = create_extended_palette(
-            "Pyxel 256",
+        pyxel_16_extended = create_extended_palette(
+            "Pyxel 16 Extended",
             pyxel_16,
-            PYXEL_256_COLORS,
+            PYXEL_16_EXTENDED_COLORS,
             [opacity for opacity in OPACITIES if opacity < 1],
         )
 
@@ -110,7 +110,7 @@ class App:
         self.color_scheme = ColorScheme(
             [
                 rgb_216,
-                pyxel_256,
+                pyxel_16_extended,
                 Palette("Gray 32", gray_32, 4, 14, 31),
                 Palette("Gray 16", gray_16, 2, 8, 15),
                 pyxel_16,
