@@ -60,7 +60,7 @@ class App:
                 pyxel.KEY_5,
                 "5: Phong shading",
                 PhongNode(
-                    *shared, ambient=0.25, diffuse=0.55, specular=0.3, shininess=32
+                    *shared, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
                 ),
             ),
         ]
