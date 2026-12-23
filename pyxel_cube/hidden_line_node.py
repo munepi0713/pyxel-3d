@@ -12,8 +12,8 @@ class HiddenLineNode(WireframeNode):
     背景色の面でZバッファを埋めてから、陰線、手前の線の順に描く。
     """
 
-    def __init__(self, geometry, light, color_scheme):
-        super().__init__(geometry, light, color_scheme)
+    def __init__(self, geometry, light, material):
+        super().__init__(geometry, light, material)
         self.triangles = geometry.create_triangles()
         self.hidden_lines = geometry.create_lines()
 
@@ -22,7 +22,7 @@ class HiddenLineNode(WireframeNode):
 
         self.depth_test(False)
         self.depth_write(False)
-        hidden_color = self.color_scheme.palette.hidden_color
+        hidden_color = self.material.color_scheme.palette.hidden_color
         self.prim(Mat4.IDENTITY, self.hidden_lines, hidden_color)
 
         # 手前の線はワイヤーフレームと同じ（奥の線はZバッファで隠れる）

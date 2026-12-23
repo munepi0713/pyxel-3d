@@ -11,10 +11,10 @@ class FlatNode(Node):
     - 面ごとの明るさ計算は Pyxel Cube の Shading が行う
     """
 
-    def __init__(self, geometry, light, color_scheme):
+    def __init__(self, geometry, light, material):
         super().__init__()
         self.light = light
-        self.color_scheme = color_scheme
+        self.material = material
         self.triangles = geometry.create_triangles()
         self.outlines = geometry.create_lines()
 
@@ -27,7 +27,7 @@ class FlatNode(Node):
         max_level = Shading.LEVEL_COUNT - 1
         for level in range(Shading.LEVEL_COUNT):
             intensity = AMBIENT + level / max_level * (1.0 - AMBIENT)
-            self.shading[0, level] = self.color_scheme.face_colors(intensity)
+            self.shading[0, level] = self.material.face_colors(intensity)
 
         # Shading.direction は「光が進む向き」をワールド座標で指定する
         camera_transform = self.effective_camera.transform

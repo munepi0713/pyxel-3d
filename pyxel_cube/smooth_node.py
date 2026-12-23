@@ -10,12 +10,12 @@ class SmoothNode(Node):
     テクスチャに明るさの番号を入れておけば、UV を頂点法線から決めるだけで、
     ピクセル単位の補間・Zバッファ・描画をすべて Pyxel Cube に任せられる。
 
-    明るさの番号から色への変換は、ColorScheme の表が行う。
+    明るさの番号から色への変換は、Material の表が行う。
     """
 
-    def __init__(self, geometry, color_scheme):
+    def __init__(self, geometry, material, diffuse_max=1.0):
         super().__init__()
-        self.shading = color_scheme.texture_table
+        self.shading = material.texture_table(diffuse_max)
         self.triangles = geometry.create_triangles()
         self.vertex_normals = geometry.vertex_normals
         self.image = None

@@ -2,7 +2,7 @@ import time
 
 import pyxel
 from bayer_dither import BayerDither
-from color_scheme import ColorScheme, Palette
+from color_scheme import ColorScheme
 from flat_node import FlatNode
 from geometry import (
     Geometry,
@@ -12,6 +12,7 @@ from geometry import (
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
+from palette import Palette, create_rgb_palette
 from phong_node import PhongLightMap, PhongNode
 from pyxel.cube import Camera, Mat4, Node, Vec3
 from sphere import Satellite, Sphere
@@ -36,6 +37,11 @@ SATELLITE_RADIUS = SPHERE_RADIUS / 3
 ORBIT_RADIUS = 1.75
 ORBIT_SPEED = 2
 ORBIT = Mat4.from_translation(FRONT_POSITION).rotate_z(15).rotate_x(25)
+
+# 球の色。RGB 216 パレットのときだけ使う（各成分は 0x33 の倍数にする）
+FRONT_COLOR = 0x3366FF
+BACK_COLOR = 0xFF3333
+SATELLITE_COLOR = 0x33CC33
 
 # 手前の球の不透明度の一覧。半透明の表現は2種類ある
 # - 網目: Pyxel Cube の機能。この割合のピクセルだけを 4x4 の規則的な模様で
@@ -81,14 +87,23 @@ class App:
         # 光源は1つだけ作り、すべての描画方法で共有する
         self.light = Light(direction=(1, 1, 3))
 
+        # 赤・緑・青をそれぞれ6階調ずつ組み合わせたパレット
+        rgb_216 = create_rgb_palette("RGB 216", 6, hidden_level=1, text_level=3)
+
         # パレットとディザリングの設定も、すべての描画方法で共有する
         self.color_scheme = ColorScheme(
             [
+                rgb_216,
                 Palette("Gray 32", gray_32, 4, 14, 31),
                 Palette("Gray 16", gray_16, 2, 8, 15),
                 Palette("Pyxel 16", pyxel_16, 1, 13, 7),
-            ]
+            ],
+            material_colors=[
+                rgb_216.colors.index(color)
+                for color in (FRONT_COLOR, BACK_COLOR, SATELLITE_COLOR)
+            ],
         )
+        front_material, back_material, satellite_material = self.color_scheme.materials
 
         self.bayer = BayerDither(pyxel.width, pyxel.height)
 
@@ -96,24 +111,32 @@ class App:
             self.light, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
         )
 
-        def create_mode_nodes(geometry):
+        def create_mode_nodes(geometry, material):
             # 描画ノード。MODES と同じ順に並べる
-            shared = (geometry, self.light, self.color_scheme)
+            shared = (geometry, self.light, material)
             return [
                 WireframeNode(*shared),
                 HiddenLineNode(*shared),
                 FlatNode(*shared),
                 GouraudNode(*shared),
-                PhongNode(geometry, self.color_scheme, light_map),
+                PhongNode(geometry, material, light_map),
             ]
 
-        def create_nodes():
-            return [create_mode_nodes(geometry) for _, geometry in self.geometries]
+        def create_nodes(material):
+            return [create_mode_nodes(geo, material) for _, geo in self.geometries]
 
-        self.front_sphere = Sphere(FRONT_POSITION, SPHERE_RADIUS, create_nodes())
-        self.back_sphere = Sphere(BACK_POSITION, SPHERE_RADIUS, create_nodes())
+        self.front_sphere = Sphere(
+            FRONT_POSITION, SPHERE_RADIUS, create_nodes(front_material)
+        )
+        self.back_sphere = Sphere(
+            BACK_POSITION, SPHERE_RADIUS, create_nodes(back_material)
+        )
         self.satellite = Satellite(
-            ORBIT, ORBIT_RADIUS, ORBIT_SPEED, SATELLITE_RADIUS, create_nodes()
+            ORBIT,
+            ORBIT_RADIUS,
+            ORBIT_SPEED,
+            SATELLITE_RADIUS,
+            create_nodes(satellite_material),
         )
         self.spheres = [self.back_sphere, self.front_sphere, self.satellite]
         self.select_opacity(0)
@@ -225,7 +248,7 @@ class App:
         use_bayer = has_faces and dithering == ColorScheme.DITHER_BAYER
         if use_bayer:
             blended_node = self.front_sphere if self.blending else None
-            self.bayer.draw(self.scene, len(palette.colors), blended_node)
+            self.bayer.draw(self.scene, self.color_scheme, blended_node)
         else:
             self.scene.draw(0, 0, pyxel.width, pyxel.height)
 

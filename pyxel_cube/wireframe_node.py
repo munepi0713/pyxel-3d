@@ -10,10 +10,10 @@ class WireframeNode(Node):
     - 1本の線は1色で描き（ディザリングはしない）、明るさは線の中央の法線で決める
     """
 
-    def __init__(self, geometry, light, color_scheme):
+    def __init__(self, geometry, light, material):
         super().__init__()
         self.light = light
-        self.color_scheme = color_scheme
+        self.material = material
 
         # 線の一覧: (始点, 終点, 中央の法線)
         points, normals = geometry.points, geometry.vertex_normals
@@ -32,5 +32,5 @@ class WireframeNode(Node):
         )
 
         for start, end, normal in self.lines:
-            color = self.color_scheme.line_color(lambert(normal, light_dir))
+            color = self.material.line_color(lambert(normal, light_dir))
             self.line(start, end, color)

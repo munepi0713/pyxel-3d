@@ -1,28 +1,13 @@
-from typing import NamedTuple
-
 import pyxel
-from pyxel.cube import Shading
-
-# テクスチャに入れる「明るさの番号」の最大値。0 が最も暗く、255 が最も明るい
-MAX_STEP = 255
-
-
-class Palette(NamedTuple):
-    name: str
-    colors: list  # pyxel.colors に設定する RGB 値
-    hidden_color: int  # 陰線の色
-    text_color: int
-    highlight_color: int
+from material import Material
+from palette import MAX_STEP
 
 
 class ColorScheme:
     """
-    明るさ（0〜1）を画面の色に変換するクラス
+    パレットとディザリングの設定。すべての球と描画方法で共有する
 
-    どのパレットでも、色番号をそのまま明るさの階調とみなす（0 が最も暗い）。
-    Pyxel 標準パレットは暗い順に並んでいないので、明るさによって色相が変わる。
-
-    パレットとディザリングの設定を持ち、すべての描画方法で共有する。
+    material_colors は、球ごとの色番号の一覧（カラーパレットのときだけ使う）。
     """
 
     # ディザリングの種類（隣り合う2色の間に作れる中間は、順に 0, 1, 15 段階）
@@ -31,15 +16,16 @@ class ColorScheme:
     DITHER_BAYER = 2
     DITHER_NAMES = ["OFF", "Checker", "Bayer 4x4"]
 
-    def __init__(self, palettes):
+    def __init__(self, palettes, material_colors):
         self.palettes = palettes
         self.dithering = self.DITHER_BAYER
 
-        # 明るさの番号 → 描画する2色 の表。
-        # Shading は「色番号 × 面の明るさ」から2色の組を引く表で、2色が異なると
-        # 画面上で市松模様（ディザリング）になる。色番号の代わりに明るさの番号を
-        # 使えば、テクスチャの明るさを好きなパレットの色に変換できる
-        self.texture_table = Shading([0] * (MAX_STEP + 1))
+        # 番号 1〜255 を、球ごとに等分して割り当てる（0 は背景）
+        count = MAX_STEP // len(material_colors)
+        self.materials = [
+            Material(self, color, range(1 + i * count, 1 + (i + 1) * count))
+            for i, color in enumerate(material_colors)
+        ]
         self.select_palette(0)
 
     @property
@@ -49,33 +35,25 @@ class ColorScheme:
     def select_palette(self, index):
         self.palette_index = index % len(self.palettes)
         pyxel.colors[:] = self.palette.colors
-        self.update_texture_table()
+        self.channel_tables = self.create_channel_tables()
+        self.update_materials()
 
     def select_dithering(self, dithering):
         self.dithering = dithering % len(self.DITHER_NAMES)
-        self.update_texture_table()
+        self.update_materials()
 
-    def line_color(self, intensity):
-        """線の明るさを色に変換する（線にはディザリングをしない）"""
-        return int(intensity * (len(self.palette.colors) - 1))
+    def update_materials(self):
+        for material in self.materials:
+            material.update_texture_tables()
 
-    def face_colors(self, intensity):
-        """面の明るさを、Shading に設定する2色の組に変換する"""
-        # Bayer では色への変換を後で行うので、ここでは明るさの番号のままにする
-        if self.dithering == self.DITHER_BAYER:
-            step = round(intensity * MAX_STEP)
-            return (step, step)
+    def create_channel_tables(self):
+        """Material.code の番号 → 成分の明るさ（0〜255） の表を、成分ごとに作る"""
+        if not self.palette.shading:
+            return [bytes(range(MAX_STEP + 1))]  # 番号がそのまま明るさになる
 
-        value = intensity * (len(self.palette.colors) - 1)
-        color = int(value)
-        # 端数が 0.5 以上なら、次の番号の色との市松模様にする
-        if self.dithering == self.DITHER_CHECKER and value - color >= 0.5:
-            return (color, color + 1)
-        return (color, color)
-
-    def update_texture_table(self):
-        for step in range(MAX_STEP + 1):
-            colors = self.face_colors(step / MAX_STEP)
-            # 明るさはテクスチャに含まれているので、面の明るさによらず同じ色にする
-            for level in range(Shading.LEVEL_COUNT):
-                self.texture_table[step, level] = colors
+        tables = [bytearray(MAX_STEP + 1) for _ in range(3)]  # 赤、緑、青
+        for material in self.materials:
+            for code, color in material.code_colors():
+                for table, value in zip(tables, color):
+                    table[code] = value
+        return tables

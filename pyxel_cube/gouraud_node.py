@@ -1,6 +1,6 @@
 import pyxel
-from color_scheme import MAX_STEP
 from light import lambert
+from palette import MAX_STEP
 from smooth_node import SmoothNode
 
 IMAGE_WIDTH = MAX_STEP + 1
@@ -15,8 +15,8 @@ class GouraudNode(SmoothNode):
       U が明るさになる
     """
 
-    def __init__(self, geometry, light, color_scheme):
-        super().__init__(geometry, color_scheme)
+    def __init__(self, geometry, light, material):
+        super().__init__(geometry, material)
         self.light = light
         self.image = pyxel.Image(IMAGE_WIDTH, 1)
         self.image.data_ptr()[:] = list(range(IMAGE_WIDTH))

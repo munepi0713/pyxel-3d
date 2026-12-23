@@ -1,7 +1,7 @@
 import math
 
 import pyxel
-from color_scheme import MAX_STEP
+from palette import MAX_STEP
 from smooth_node import SmoothNode
 
 LIGHT_MAP_SIZE = 128
@@ -82,8 +82,8 @@ class PhongNode(SmoothNode):
     法線の X, Y をそのまま UV として使う（MatCap と呼ばれる手法）。
     """
 
-    def __init__(self, geometry, color_scheme, light_map):
-        super().__init__(geometry, color_scheme)
+    def __init__(self, geometry, material, light_map):
+        super().__init__(geometry, material, light_map.ambient + light_map.diffuse)
         self.light_map = light_map
         self.image = light_map.image
 
