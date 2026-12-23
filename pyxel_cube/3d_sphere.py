@@ -9,7 +9,8 @@ from geometry import Geometry, generate_icosphere_mesh
 from gouraud_node import GouraudNode
 from hidden_line_node import HiddenLineNode
 from light import Light
-from phong_node import PhongNode
+from phong_node import PhongLightMap, PhongNode
+from sphere import Sphere
 from wireframe_node import WireframeNode
 # from geometry import generate_sphere_mesh_with_faces
 
@@ -19,6 +20,21 @@ SCREEN_SIZE = 512
 
 # 矢印キーで光源を動かす速さ（度/フレーム）
 LIGHT_SPEED = 3
+
+# 球の半径と位置。奥の球はカメラからの距離が2倍なので、半分の大きさに見える。
+# 手前の球の輪郭と重なる方向にずらして、半分ほどが隠れるようにしている
+SPHERE_RADIUS = 1.2
+FRONT_POSITION = Vec3(0, 0, 0)
+BACK_POSITION = Vec3(2.1, 1.1, -3)
+
+# 描画方法の一覧: (切り替えキー, 表示名)
+MODES = [
+    (pyxel.KEY_1, "1: Wireframe"),
+    (pyxel.KEY_2, "2: Hidden line"),
+    (pyxel.KEY_3, "3: Flat shading"),
+    (pyxel.KEY_4, "4: Gouraud shading"),
+    (pyxel.KEY_5, "5: Phong shading"),
+]
 
 # 移植元の投影倍率（距離 1 にある長さ 1 の物体が 300 ピクセルになる）
 PROJECTION_SCALE = 300
@@ -49,29 +65,30 @@ class App:
             ]
         )
 
-        # 描画方法の一覧: (切り替えキー, 表示名, 描画ノード)
-        shared = (geometry, self.light, self.color_scheme)
-        self.modes = [
-            (pyxel.KEY_1, "1: Wireframe", WireframeNode(*shared)),
-            (pyxel.KEY_2, "2: Hidden line", HiddenLineNode(*shared, wired=True)),
-            (pyxel.KEY_3, "3: Flat shading", HiddenLineNode(*shared)),
-            (pyxel.KEY_4, "4: Gouraud shading", GouraudNode(*shared)),
-            (
-                pyxel.KEY_5,
-                "5: Phong shading",
-                PhongNode(
-                    *shared, ambient=0.25, diffuse=0.65, specular=0.3, shininess=32
-                ),
-            ),
-        ]
+        light_map = PhongLightMap(
+            self.light,
+            ColorScheme.STEP_COUNT - 1,
+            ambient=0.25,
+            diffuse=0.65,
+            specular=0.3,
+            shininess=32,
+        )
 
-        # 描画ノードをすべて球の子にしておき、選択中のものだけを表示する。
-        # 回転は親の球に持たせるので、切り替えても向きは変わらない
-        self.sphere = Node()
-        for _, _, node in self.modes:
-            self.sphere.add_child(node)
-        self.select_mode(len(self.modes) - 1)
-        self.sphere_ry = 0
+        def create_sphere(position):
+            # 描画ノード。MODES と同じ順に並べる
+            shared = (geometry, self.light, self.color_scheme)
+            mode_nodes = [
+                WireframeNode(*shared),
+                HiddenLineNode(*shared, wired=True),
+                HiddenLineNode(*shared),
+                GouraudNode(*shared),
+                PhongNode(geometry, self.color_scheme, light_map),
+            ]
+            return Sphere(position, SPHERE_RADIUS, mode_nodes)
+
+        # 陰線は Zバッファを無視して描くので、奥の球から順に描画する
+        self.spheres = [create_sphere(BACK_POSITION), create_sphere(FRONT_POSITION)]
+        self.select_mode(len(MODES) - 1)
 
         # Pyxel Cube は右手座標系（カメラの正面が -Z）なので、
         # 移植元で z=-3 に置いていたカメラは z=+3 に置く
@@ -82,7 +99,8 @@ class App:
             2 * math.atan(SCREEN_SIZE / 2 / PROJECTION_SCALE)
         )
         self.scene.camera.clear_color = 0
-        self.scene.add_child(self.sphere)
+        for sphere in self.spheres:
+            self.scene.add_child(sphere)
 
         self.last_time = time.time()
         self.frame_counter = 0
@@ -94,15 +112,15 @@ class App:
 
     def select_mode(self, index):
         self.mode_index = index
-        for i, (_, _, node) in enumerate(self.modes):
-            node.visible = i == index
+        for sphere in self.spheres:
+            sphere.select_mode(index)
 
     def update(self):
         # 処理測定開始
         self.measure_start = time.time()
 
         # 数字キーで描画方法を切り替える
-        for i, (key, _, _) in enumerate(self.modes):
+        for i, (key, _) in enumerate(MODES):
             if pyxel.btnp(key):
                 self.select_mode(i)
 
@@ -119,11 +137,7 @@ class App:
         pitch = pyxel.btn(pyxel.KEY_UP) - pyxel.btn(pyxel.KEY_DOWN)
         self.light.rotate(yaw * LIGHT_SPEED, pitch * LIGHT_SPEED)
 
-        # Update処理（Z軸の向きが移植元と逆なので、Y軸回転の符号も逆になる）
-        self.sphere_ry += 1
-        self.sphere.transform = Mat4.from_euler(
-            Vec3(0, -self.sphere_ry, 0)
-        ) * Mat4.from_scale(Vec3(1.2, 1.2, 1.2))
+        # Update処理（球の回転は Sphere.on_update で行う）
         self.scene.update()
 
         # FPS 計測
@@ -136,7 +150,7 @@ class App:
 
     def draw(self):
         # Draw処理（画面とZバッファのクリアも Pyxel Cube が行う）
-        _, _, node = self.modes[self.mode_index]
+        node = self.spheres[0].mode_nodes[self.mode_index]
         self.color_scheme.draw(self.scene, node.has_faces)
 
         # Utilization%の計算
@@ -150,7 +164,7 @@ class App:
         pyxel.rect(5, 25, util_percent, 5, text_color)  # 簡易バーグラフ
 
         # 描画方法の一覧（選択中のものを明るく表示する）
-        for i, (_, label, _) in enumerate(self.modes):
+        for i, (_, label) in enumerate(MODES):
             selected = i == self.mode_index
             color = palette.highlight_color if selected else text_color
             pyxel.text(5, 40 + i * 10, label, color)

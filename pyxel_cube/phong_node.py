@@ -6,37 +6,33 @@ from smooth_node import SmoothNode
 LIGHT_MAP_SIZE = 128
 
 
-class PhongNode(SmoothNode):
+class PhongLightMap:
     """
-    Phong シェーディング
+    あらゆる法線の明るさ（diffuse + specular）を計算しておくテクスチャ
 
-    - 法線を三角形内で補間し、ピクセルごとに diffuse + specular を求める
-    - 平行光源なので、明るさは法線の向きだけで決まる。そこで、あらゆる法線の
-      明るさを計算してテクスチャ（ライトマップ）にしておき、法線の X, Y を
-      そのまま UV として使う（MatCap と呼ばれる手法）
-    - ライトマップは、光源の方向が変わったときだけ計算し直す
+    平行光源なので、明るさは物体の位置によらず、法線の向きだけで決まる。
+    そのため、同じ質感の物体はすべて1枚のライトマップを共有できる。
     """
 
     def __init__(
         self,
-        geometry,
         light,
-        color_scheme,
+        max_step,
         ambient=0.2,
         diffuse=0.8,
         specular=0.4,
         shininess=32,
     ):
-        super().__init__(geometry, color_scheme)
         self.light = light
+        self.max_step = max_step
         self.ambient = ambient
         self.diffuse = diffuse
         self.specular = specular
         self.shininess = shininess
 
         self.image = pyxel.Image(LIGHT_MAP_SIZE, LIGHT_MAP_SIZE)
-        self.map_normals = self.create_map_normals()
-        self.map_light_dir = None  # ライトマップを計算したときの光源の方向
+        self.normals = self.create_normals()
+        self.light_dir = None  # ライトマップを計算したときの光源の方向
 
     # -----------------------------
     # 法線 → 光強度（0〜1）
@@ -54,10 +50,7 @@ class PhongNode(SmoothNode):
 
         return min(1.0, self.ambient + diff * self.diffuse + spec)
 
-    # -----------------------------
-    # ライトマップ: (法線X, 法線Y) → 明るさの番号
-    # -----------------------------
-    def create_map_normals(self):
+    def create_normals(self):
         """ライトマップの各ピクセルに対応する法線を求める"""
         size = LIGHT_MAP_SIZE
         normals = []
@@ -73,11 +66,12 @@ class PhongNode(SmoothNode):
                 normals.append((nx, ny, nz))
         return normals
 
-    def update_light_map(self):
+    def update(self):
+        """光源の方向が変わったときだけ、(法線X, 法線Y) → 明るさの番号 を計算し直す"""
         light_dir = self.light.direction
-        if light_dir == self.map_light_dir:
+        if light_dir == self.light_dir:
             return
-        self.map_light_dir = light_dir
+        self.light_dir = light_dir
 
         # 毎フレーム計算し直せるように、画像のメモリへまとめて書き込む
         lx, ly, lz = light_dir
@@ -85,12 +79,26 @@ class PhongNode(SmoothNode):
         intensity = self.phong_intensity
         self.image.data_ptr()[:] = [
             int(intensity(nx, ny, nz, lx, ly, lz) * max_step)
-            for nx, ny, nz in self.map_normals
+            for nx, ny, nz in self.normals
         ]
+
+
+class PhongNode(SmoothNode):
+    """
+    Phong シェーディング
+
+    法線を三角形内で補間し、ピクセルごとにライトマップから明るさを引く。
+    法線の X, Y をそのまま UV として使う（MatCap と呼ばれる手法）。
+    """
+
+    def __init__(self, geometry, color_scheme, light_map):
+        super().__init__(geometry, color_scheme)
+        self.light_map = light_map
+        self.image = light_map.image
 
     def normal_to_uv(self, normal):
         return (0.5 + normal.x * 0.5, 0.5 - normal.y * 0.5)
 
     def on_draw(self):
-        self.update_light_map()
+        self.light_map.update()
         super().on_draw()
